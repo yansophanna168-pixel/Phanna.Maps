@@ -1,1 +1,20 @@
-
+{
+  "name": "Phanna Maps • Field GIS & Compass 180°",
+  "short_name": "Phanna Maps",
+  "description": "កម្មវិធីផែនទីវាល UTM Zone 48P ត្រីវិស័យ 180 ដឺក្រេ ផែនទីព្រៃឡង់ និងប្រព័ន្ធ Offline សម្រាប់ការងារចុះវាល។",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#167347",
+  "theme_color": "#167347",
+  "lang": "km",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
