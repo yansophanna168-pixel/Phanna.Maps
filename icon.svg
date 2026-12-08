@@ -1,1 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1e8253"/>
+      <stop offset="55%" stop-color="#167347"/>
+      <stop offset="100%" stop-color="#0b462b"/>
+    </linearGradient>
+    <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fde047"/>
+      <stop offset="50%" stop-color="#eab308"/>
+      <stop offset="100%" stop-color="#ca8a04"/>
+    </linearGradient>
+    <linearGradient id="pinGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ef4444"/>
+      <stop offset="100%" stop-color="#b91c1c"/>
+    </linearGradient>
+  </defs>
 
+  <!-- Rounded App Icon Base -->
+  <rect x="16" y="16" width="480" height="480" rx="108" fill="url(#bgGrad)" stroke="url(#goldGrad)" stroke-width="10"/>
+
+  <!-- Subtle UTM 48P Grid Lines -->
+  <g stroke="#ffffff" stroke-opacity="0.14" stroke-width="1.5">
+    <line x1="40" y1="140" x2="472" y2="140"/>
+    <line x1="40" y1="256" x2="472" y2="256"/>
+    <line x1="40" y1="372" x2="472" y2="372"/>
+    <line x1="140" y1="40" x2="140" y2="472"/>
+    <line x1="256" y1="40" x2="256" y2="472"/>
+    <line x1="372" y1="40" x2="372" y2="472"/>
+  </g>
+
+  <!-- Compass 180° Ring -->
+  <circle cx="256" cy="222" r="134" fill="none" stroke="url(#goldGrad)" stroke-width="4" stroke-dasharray="10 6"/>
+  <circle cx="256" cy="222" r="116" fill="#092f1e" fill-opacity="0.55" stroke="#86efac" stroke-opacity="0.35" stroke-width="2"/>
+
+  <!-- Cardinal / 180° Labels -->
+  <g fill="#fde047" font-family="system-ui, sans-serif" font-weight="800" font-size="16" text-anchor="middle">
+    <text x="256" y="78">N</text>
+    <text x="404" y="228">180°E</text>
+    <text x="106" y="228">180°W</text>
+  </g>
+
+  <!-- Forest & Mountain Silhouette inside Compass -->
+  <path d="M148 274 L196 206 L236 254 L286 190 L364 274 Z" fill="#22c55e" opacity="0.45"/>
+  <path d="M168 282 L192 234 L216 282 Z" fill="#4ade80"/>
+  <path d="M294 282 L320 228 L346 282 Z" fill="#4ade80"/>
+
+  <!-- Center Location Pin -->
+  <path d="M256 122 C226 122 202 146 202 175 C202 214 256 254 256 254 C256 254 310 214 310 175 C310 146 286 122 256 122 Z" fill="url(#pinGrad)" stroke="#ffffff" stroke-width="5"/>
+  <circle cx="256" cy="174" r="19" fill="#ffffff"/>
+  <circle cx="256" cy="174" r="8" fill="#167347"/>
+
+  <!-- Bottom Nameplate: PHANNA MAPS -->
+  <rect x="68" y="374" width="376" height="76" rx="20" fill="#082819" stroke="url(#goldGrad)" stroke-width="3.5"/>
+  <text x="256" y="411" fill="#ffffff" font-family="system-ui, sans-serif" font-weight="900" font-size="28" letter-spacing="1.5" text-anchor="middle">PHANNA MAPS</text>
+  <text x="256" y="436" fill="#fde047" font-family="monospace" font-weight="700" font-size="14" letter-spacing="2" text-anchor="middle">UTM 48P • COMPASS 180°</text>
+</svg>
