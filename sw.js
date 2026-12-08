@@ -1,4 +1,4 @@
-const CACHE_NAME = 'phanna-maps-v1';
+const CACHE_NAME = 'phanna-maps-v2';
 const ASSETS = [
   './',
   './index.html',
@@ -6,7 +6,9 @@ const ASSETS = [
   'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js',
   'https://unpkg.com/lucide@latest',
   'https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.9.0/proj4.js',
-  'https://unpkg.com/@tmcw/togeojson@5.8.1/dist/togeojson.umd.js'
+  'https://unpkg.com/@tmcw/togeojson@5.8.1/dist/togeojson.umd.js',
+  'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',
+  'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'
 ];
 
 self.addEventListener('install', (e) => {
