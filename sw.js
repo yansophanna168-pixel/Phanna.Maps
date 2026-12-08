@@ -1,4 +1,4 @@
-const CACHE_NAME = 'phanna-maps-v2';
+const CACHE_NAME = 'phanna-maps-v3';
 const ASSETS = [
   './',
   './index.html',
@@ -12,8 +12,17 @@ const ASSETS = [
 ];
 
 self.addEventListener('install', (e) => {
+  self.skipWaiting();
   e.waitUntil(
     caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS))
+  );
+});
+
+self.addEventListener('activate', (e) => {
+  e.waitUntil(
+    caches.keys().then((keys) =>
+      Promise.all(keys.map((key) => (key !== CACHE_NAME ? caches.delete(key) : null)))
+    )
   );
 });
 
