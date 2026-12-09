@@ -1,9 +1,9 @@
-const CACHE_NAME = 'phanna-maps-v3';
+const CACHE_NAME = 'phanna-maps-v4';
 const ASSETS = [
   './',
   './index.html',
-  'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css',
-  'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js',
+  'https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.css',
+  'https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.js',
   'https://unpkg.com/lucide@latest',
   'https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.9.0/proj4.js',
   'https://unpkg.com/@tmcw/togeojson@5.8.1/dist/togeojson.umd.js',
