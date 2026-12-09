@@ -1,0 +1,1968 @@
+<!DOCTYPE html>
+<html lang="km">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Phanna Maps" />
+  <meta name="application-name" content="Phanna Maps" />
+  <title>Phanna Maps - Offline GPS</title>
+
+  <link href="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.css" rel="stylesheet" />
+  <script src="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.js"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.9.0/proj4.js"></script>
+  <script src="https://unpkg.com/@tmcw/togeojson@5.8.1/dist/togeojson.umd.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <!-- បណ្ណាល័យសម្រាប់បង្កើតឯកសារ PDF ផ្ទាល់ -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+  <style>
+    :root {
+      --primary: #f97316;
+      --accent-green: #10b981;
+      --circle-dark: #262626;
+      --hud-dark: rgba(24, 24, 27, 0.88);
+      --text-dark: #0f172a;
+      --text-muted: #64748b;
+      --shadow: 0 4px 18px rgba(0, 0, 0, 0.28);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Khmer OS Battambang", "Segoe UI", Roboto, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body, html {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #18181b;
+    }
+
+    #map {
+      width: 100%;
+      height: 100%;
+    }
+
+    .maplibregl-ctrl-attrib, .maplibregl-ctrl-logo {
+      display: none !important;
+    }
+
+    /* របារខាងលើ */
+    .top-hud {
+      position: fixed;
+      top: env(safe-area-inset-top, 10px);
+      left: 10px;
+      right: 64px;
+      z-index: 1000;
+      background: var(--hud-dark);
+      backdrop-filter: blur(12px);
+      border-radius: 14px;
+      padding: 7px 11px;
+      box-shadow: var(--shadow);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      color: #f8fafc;
+    }
+
+    .hud-brand {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      padding-bottom: 3px;
+      margin-bottom: 1px;
+      gap: 4px;
+    }
+
+    .app-name {
+      font-size: 11.5px;
+      font-weight: 900;
+      color: var(--accent-green);
+      white-space: nowrap;
+      letter-spacing: 0.2px;
+    }
+
+    .heading-badge {
+      background: rgba(16, 185, 129, 0.18);
+      color: #34d399;
+      border: 1px solid rgba(16, 185, 129, 0.4);
+      padding: 1px 8px;
+      border-radius: 99px;
+      font-size: 10.5px;
+      font-weight: 800;
+      letter-spacing: 0.3px;
+    }
+
+    .badge-offline {
+      background: rgba(255, 255, 255, 0.12);
+      color: #e2e8f0;
+      padding: 1px 6px;
+      border-radius: 99px;
+      font-size: 9.5px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .hud-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 9px;
+      font-weight: 700;
+      color: #94a3b8;
+    }
+
+    .coord-main {
+      font-size: 13.5px;
+      font-weight: 800;
+      color: #ffffff;
+      letter-spacing: 0.3px;
+    }
+
+    .coord-sub {
+      font-size: 10px;
+      color: #cbd5e1;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    /* របារប៊ូតុងបញ្ឈរខាងស្តាំ */
+    .right-controls {
+      position: fixed;
+      top: env(safe-area-inset-top, 10px);
+      right: 10px;
+      z-index: 1000;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .fab-btn {
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      background: var(--circle-dark);
+      border: 2px solid transparent;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.32);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--accent-green);
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: transform 0.12s ease, border-color 0.15s ease;
+    }
+
+    .fab-btn:active { transform: scale(0.92); }
+
+    .fab-btn.heading-active,
+    .fab-btn.primary-active {
+      border-color: var(--accent-green);
+      background: #141414;
+      box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.25);
+    }
+
+    /* នាឡិកាត្រីវិស័យតូច N ពណ៌ក្រហម */
+    .mini-compass-ring {
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      background: var(--circle-dark);
+      border: 1.5px solid rgba(255,255,255,0.18);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.32);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .compass-needle-box {
+      width: 28px;
+      height: 28px;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.1s linear;
+    }
+
+    .compass-needle-box span {
+      position: absolute;
+      top: 1px;
+      font-size: 9.5px;
+      font-weight: 900;
+      color: #ef4444;
+    }
+
+    .compass-needle-box::after {
+      content: "";
+      width: 0; height: 0;
+      border-left: 4px solid transparent;
+      border-right: 4px solid transparent;
+      border-bottom: 8px solid #ef4444;
+      margin-top: 8px;
+    }
+
+    /* របារប៊ូតុងខាងក្រោមទាំង ៤ */
+    .bottom-pill-nav {
+      position: fixed;
+      bottom: max(16px, env(safe-area-inset-bottom));
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 1010;
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(14px);
+      border-radius: 999px;
+      padding: 7px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-around;
+      gap: 10px;
+      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.3);
+      border: 1px solid rgba(255, 255, 255, 0.95);
+      width: min(92vw, 360px);
+    }
+
+    .nav-circle-btn {
+      width: 52px;
+      height: 52px;
+      border-radius: 50%;
+      background: var(--circle-dark);
+      color: var(--accent-green);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      user-select: none;
+      border: 2px solid transparent;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.24);
+      transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .nav-circle-btn:active { transform: scale(0.93); }
+
+    .nav-circle-btn.active {
+      border-color: var(--accent-green);
+      background: #141414;
+      box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.25);
+    }
+
+    /* ផ្ទាំង Bottom Sheet ផុសឡើងនៅ "ពីលើ" របារប៊ូតុងទាំង ៤ */
+    .bottom-sheet {
+      position: fixed;
+      bottom: calc(max(16px, env(safe-area-inset-bottom)) + 80px);
+      left: 50%;
+      transform: translateX(-50%) scale(0.95);
+      opacity: 0;
+      pointer-events: none;
+      width: min(94vw, 420px);
+      max-height: 56vh;
+      background: #ffffff;
+      border-radius: 22px;
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.3);
+      z-index: 1005;
+      padding: 16px;
+      transition: all 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+      overflow-y: auto;
+      border: 1px solid #e2e8f0;
+    }
+
+    .bottom-sheet.open {
+      transform: translateX(-50%) scale(1);
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    /* ផ្ទាំងបញ្ជាតម្រូវទីតាំង ខ្នាត និងមុំបង្វិលផែនទី PDF */
+    .adjuster-panel {
+      position: fixed;
+      bottom: calc(max(16px, env(safe-area-inset-bottom)) + 80px);
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(94vw, 405px);
+      background: rgba(255, 255, 255, 0.97);
+      backdrop-filter: blur(12px);
+      border-radius: 20px;
+      padding: 13px;
+      box-shadow: 0 12px 32px rgba(0,0,0,0.3);
+      z-index: 1006;
+      display: none;
+      border: 1px solid #cbd5e1;
+    }
+
+    .sheet-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid #f1f5f9;
+      padding-bottom: 8px;
+      margin-bottom: 10px;
+    }
+
+    .sheet-title { font-size: 15px; font-weight: 800; color: var(--text-dark); }
+
+    .btn {
+      width: 100%;
+      padding: 10px 14px;
+      border-radius: 12px;
+      border: none;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .btn-primary { background: var(--accent-green); color: #0f172a; font-weight: 800; }
+    .btn-dark { background: #18181b; color: white; }
+    .btn-danger { background: #fee2e2; color: #b91c1c; }
+
+    .input-group { margin-bottom: 8px; }
+    .input-group label { display: block; font-size: 11px; font-weight: 700; margin-bottom: 3px; color: var(--text-muted); }
+    .input-group input, .input-group select {
+      width: 100%;
+      padding: 9px;
+      border-radius: 10px;
+      border: 1px solid #cbd5e1;
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+    .list-item {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 10px;
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .list-item-info h4 { font-size: 13px; color: var(--text-dark); }
+    .list-item-info p { font-size: 11px; color: var(--text-muted); }
+
+    .center-crosshair {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 500;
+      pointer-events: none;
+      color: #ef4444;
+      opacity: 0.8;
+    }
+
+    /* ផ្ទាំងបង្ហាញលទ្ធផលវាស់ចម្ងាយ និងវាស់ទំហំដី */
+    .measure-banner {
+      position: fixed;
+      top: 96px;
+      left: 10px;
+      right: 64px;
+      z-index: 1000;
+      background: var(--hud-dark);
+      backdrop-filter: blur(10px);
+      color: #fff;
+      padding: 8px 11px;
+      border-radius: 14px;
+      font-size: 12px;
+      font-weight: 700;
+      display: none;
+      flex-direction: column;
+      gap: 7px;
+      box-shadow: var(--shadow);
+      border: 1px solid rgba(16, 185, 129, 0.5);
+    }
+
+    .measure-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      justify-content: flex-end;
+    }
+
+    .measure-chip {
+      background: rgba(255,255,255,0.16);
+      border: none;
+      color: #fff;
+      padding: 5px 8px;
+      border-radius: 8px;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .measure-chip.pdf-btn {
+      background: #10b981;
+      color: #0f172a;
+    }
+
+    .loading-box {
+      background: #ecfdf5;
+      border: 1px solid #6ee7b7;
+      color: #065f46;
+      padding: 10px;
+      border-radius: 10px;
+      font-size: 12px;
+      font-weight: 700;
+      text-align: center;
+      margin-bottom: 10px;
+      display: none;
+    }
+
+    .user-gps-wrapper {
+      width: 32px;
+      height: 32px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+    }
+
+    .dpad-btn {
+      background: #f1f5f9;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 6px;
+      font-size: 11.5px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .dpad-btn:active { background: #cbd5e1; }
+  </style>
+</head>
+<body>
+
+  <!-- របារខាងលើ -->
+  <div class="top-hud">
+    <div class="hud-brand">
+      <span class="app-name">Phanna Maps</span>
+      <span class="heading-badge" id="heading-readout">0° N</span>
+      <span class="badge-offline" id="gps-status">ចាប់ GPS...</span>
+    </div>
+    <div class="hud-header">
+      <span id="coord-system-label">UTM ZONE 48N (WGS84)</span>
+      <span id="track-live-indicator" style="color:#ef4444; font-weight:800; display:none;">● កំពុងកត់ត្រា</span>
+    </div>
+    <div class="coord-main" id="coord-display">E: ---  |  N: ---</div>
+    <div class="coord-sub">
+      <span id="accuracy-display">លម្អៀង: -- m</span>
+      <span id="elevation-display">កម្ពស់: -- m</span>
+    </div>
+  </div>
+
+  <!-- ផ្ទាំងបង្ហាញលទ្ធផលវាស់ចម្ងាយ & វាស់ទំហំដី + ប៊ូតុងនាំចេញ PDF -->
+  <div class="measure-banner" id="measure-banner">
+    <div id="measure-result" style="line-height:1.4;">ចុចលើផែនទីដើម្បីដាក់ចំណុចវាស់...</div>
+    <div class="measure-actions">
+      <button class="measure-chip pdf-btn" id="btn-export-land-pdf" style="display:none;" onclick="exportLandSurveyPDF()">📄 ចេញជា PDF ប្លង់ដី</button>
+      <button class="measure-chip" onclick="undoMeasurePoint()">↩ ថយ 1</button>
+      <button class="measure-chip" onclick="clearMeasure()">🗑 លុប</button>
+      <button class="measure-chip" style="background:#ef4444;" onclick="stopMeasure()">✕ បិទ</button>
+    </div>
+  </div>
+
+  <!-- សញ្ញាកាកបាទកណ្តាលផែនទី -->
+  <div class="center-crosshair">
+    <i data-lucide="plus" size="26"></i>
+  </div>
+
+  <!-- ផែនទី MapLibre GL -->
+  <div id="map"></div>
+
+  <!-- របារប៊ូតុងបញ្ឈរខាងស្តាំ -->
+  <div class="right-controls">
+    <button class="fab-btn heading-active" id="btn-heading-lock" onclick="toggleHeadingLock()" title="ប្រកាន់ភ្ជាប់ទិសទៅក្បាលទូរស័ព្ទ">
+      <i data-lucide="navigation-2" size="20"></i>
+    </button>
+
+    <div class="mini-compass-ring" onclick="resetNorth()" title="ចុចដើម្បីបង្វិលទៅទិសជើង (North)">
+      <div class="compass-needle-box" id="compass-dial">
+        <span>N</span>
+      </div>
+    </div>
+
+    <button class="fab-btn" onclick="cycleBasemap()" title="ប្តូរប្រភេទផែនទី">
+      <i data-lucide="layers" size="19"></i>
+    </button>
+
+    <button class="fab-btn" id="btn-locate" onclick="locateUser()" title="ទីតាំងរបស់ខ្ញុំ">
+      <i data-lucide="locate-fixed" size="19"></i>
+    </button>
+
+    <button class="fab-btn" onclick="openSheet('search')" title="ស្វែងរកកូអរដោនេ">
+      <i data-lucide="search" size="19"></i>
+    </button>
+
+    <button class="fab-btn" onclick="openSheet('settings')" title="ការកំណត់">
+      <i data-lucide="settings" size="19"></i>
+    </button>
+
+    <button class="fab-btn" onclick="openSheet('export')" title="នាំចេញទិន្នន័យ">
+      <i data-lucide="cloud-upload" size="19"></i>
+    </button>
+  </div>
+
+  <!-- ផ្ទាំងបញ្ជាតម្រូវទីតាំង ខ្នាត និងមុំបង្វិលផែនទី PDF -->
+  <div class="adjuster-panel" id="adjuster-panel">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+      <span style="font-size:12.5px; font-weight:800;">🎛 តម្រូវទីតាំង ខ្នាត & មុំបង្វិល PDF</span>
+      <button onclick="cycleNudgeStep()" id="nudge-step-btn" style="background:#dcfce7; color:#166534; border:none; border-radius:99px; padding:3px 9px; font-size:11px; font-weight:800; cursor:pointer;">ជំហាន: 50m</button>
+    </div>
+
+    <div style="margin-bottom:8px;">
+      <div style="display:flex; justify-content:space-between; font-size:11px; font-weight:700; color:#64748b;">
+        <span>ភាពច្បាស់ (មើលឆ្លុះ GPS):</span>
+        <span id="adj-opacity-val">85%</span>
+      </div>
+      <input type="range" min="0.15" max="1" step="0.05" value="0.85" oninput="changeOverlayOpacity(this.value)" style="width:100%;" />
+    </div>
+
+    <div style="display:grid; grid-template-columns:1.15fr 1fr; gap:8px; align-items:stretch; margin-bottom:9px;">
+      <div style="background:#f8fafc; padding:6px; border-radius:12px; border:1px solid #e2e8f0; text-align:center; display:flex; flex-direction:column; justify-content:center;">
+        <div style="font-size:10px; font-weight:700; color:#64748b; margin-bottom:4px;">រំកិលទីតាំង</div>
+        <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:4px; max-width:115px; margin:0 auto;">
+          <div></div>
+          <button class="dpad-btn" onclick="nudgeOverlay(0, 1)">▲</button>
+          <div></div>
+          <button class="dpad-btn" onclick="nudgeOverlay(-1, 0)">◀</button>
+          <div style="font-size:10px; font-weight:800; display:flex; align-items:center; justify-content:center;">រំកិល</div>
+          <button class="dpad-btn" onclick="nudgeOverlay(1, 0)">▶</button>
+          <div></div>
+          <button class="dpad-btn" onclick="nudgeOverlay(0, -1)">▼</button>
+          <div></div>
+        </div>
+      </div>
+
+      <div style="background:#f8fafc; padding:6px; border-radius:12px; border:1px solid #e2e8f0; text-align:center; display:flex; flex-direction:column; justify-content:space-between; gap:5px;">
+        <div style="font-size:10px; font-weight:700; color:#64748b;">ខ្នាត & បង្វិលមុំ (<span id="rot-deg-label">0.0°</span>)</div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:4px;">
+          <button class="dpad-btn" onclick="scaleOverlay(1.015)">➕ ធំ</button>
+          <button class="dpad-btn" onclick="scaleOverlay(0.985)">➖ តូច</button>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:4px;">
+          <button class="dpad-btn" onclick="rotateOverlay(-0.5)">↺ ឆ្វេង</button>
+          <button class="dpad-btn" onclick="rotateOverlay(0.5)">↻ ស្តាំ</button>
+        </div>
+      </div>
+    </div>
+
+    <button class="btn btn-primary" style="margin:0;" onclick="lockAndCloseAdjuster()">🔒 រក្សាទុក & ចាក់សោរទីតាំង</button>
+  </div>
+
+  <!-- ផ្ទាំង Bottom Sheet -->
+  <div class="bottom-sheet" id="bottom-sheet">
+    <div class="sheet-header">
+      <div class="sheet-title" id="sheet-title">Phanna Maps</div>
+      <button onclick="closeSheet()" style="border:none; background:#f1f5f9; border-radius:50%; width:30px; height:30px; cursor:pointer; font-weight:800;">✕</button>
+    </div>
+    <div id="sheet-content"></div>
+  </div>
+
+  <!-- របារប៊ូតុងខាងក្រោមទាំង ៤ -->
+  <div class="bottom-pill-nav">
+    <div class="nav-circle-btn" id="nav-tracks" onclick="selectNav('tracks')" title="កត់ត្រាផ្លូវល្បាត (Tracks)">
+      <i data-lucide="route" size="24"></i>
+    </div>
+    <div class="nav-circle-btn" id="nav-routes" onclick="selectNav('routes')" title="វាស់ទំហំដី & ចេញ PDF">
+      <i data-lucide="pencil-ruler" size="24"></i>
+    </div>
+    <div class="nav-circle-btn" id="nav-pois" onclick="selectNav('pois')" title="ចំណុចទីតាំង (POIs)">
+      <i data-lucide="map-pin" size="24"></i>
+    </div>
+    <div class="nav-circle-btn" id="nav-maps" onclick="selectNav('maps')" title="បញ្ចូលផែនទី GeoPDF">
+      <i data-lucide="map" size="24"></i>
+    </div>
+  </div>
+
+  <script>
+    if (window.pdfjsLib) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
+
+    proj4.defs("EPSG:32648", "+proj=utm +zone=48 +datum=WGS84 +units=m +no_defs");
+
+    let appState = {
+      coordMode: localStorage.getItem('coordMode') || 'UTM',
+      pois: JSON.parse(localStorage.getItem('phanna_maps_pois') || '[]'),
+      tracks: JSON.parse(localStorage.getItem('phanna_maps_tracks') || '[]'),
+      isRecording: localStorage.getItem('phanna_is_recording') === 'true',
+      currentTrack: JSON.parse(localStorage.getItem('phanna_active_track') || '[]'),
+      headingLock: true,
+      followGPS: false,
+      deviceHeading: 0,
+      measureMode: null,
+      measurePoints: [],
+      basemapIndex: 0,
+      overlayOpacity: 0.85,
+      nudgeStepMeters: 50,
+      overlayRotationDeg: 0,
+      overlayUTM: null,
+      overlayImageUrl: null
+    };
+
+    let currentPos = { lat: 13.747838, lng: 105.350399, alt: 0, acc: 0 };
+    let wakeLock = null;
+
+    const basemapStyles = [
+      {
+        name: "ផែនទីផ្កាយរណប (Satellite)",
+        tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"]
+      },
+      {
+        name: "ផែនទីផ្លូវ (OSM)",
+        tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"]
+      },
+      {
+        name: "ផែនទីសណ្ឋានដី (Topo)",
+        tiles: ["https://a.tile.opentopomap.org/{z}/{x}/{y}.png"]
+      }
+    ];
+
+    const map = new maplibregl.Map({
+      container: 'map',
+      preserveDrawingBuffer: true, // ចាំបាច់សម្រាប់ថតរូបផែនទីចេញជា PDF
+      style: {
+        version: 8,
+        sources: {
+          basemap: {
+            type: 'raster',
+            tiles: basemapStyles[0].tiles,
+            tileSize: 256,
+            maxzoom: 18
+          }
+        },
+        layers: [
+          {
+            id: 'basemap-layer',
+            type: 'raster',
+            source: 'basemap',
+            minzoom: 0,
+            maxzoom: 24
+          }
+        ]
+      },
+      center: [currentPos.lng, currentPos.lat],
+      zoom: 14,
+      maxZoom: 23,
+      bearing: 0,
+      pitch: 0,
+      dragRotate: true,
+      touchZoomRotate: true
+    });
+
+    map.touchZoomRotate.enable();
+
+    const puckWrapper = document.createElement('div');
+    puckWrapper.className = 'user-gps-wrapper';
+    puckWrapper.innerHTML = `
+      <svg width="30" height="30" viewBox="0 0 32 32" style="filter: drop-shadow(0 2px 5px rgba(0,0,0,0.45));">
+        <path d="M16 2 C16 2 27 13.5 27 20.5 C27 26.5 22.1 30 16 30 C9.9 30 5 26.5 5 20.5 C5 13.5 16 2 16 2 Z" fill="#0284c7" stroke="#ffffff" stroke-width="3" stroke-linejoin="round"/>
+      </svg>
+    `;
+
+    const userMarker = new maplibregl.Marker({ element: puckWrapper, anchor: 'center' })
+      .setLngLat([currentPos.lng, currentPos.lat])
+      .addTo(map);
+
+    let poiMarkers = [];
+
+    map.on('load', () => {
+      map.addSource('saved-tracks', {
+        type: 'geojson',
+        data: { type: 'FeatureCollection', features: [] }
+      });
+      map.addLayer({
+        id: 'saved-tracks-layer',
+        type: 'line',
+        source: 'saved-tracks',
+        layout: { 'line-join': 'round', 'line-cap': 'round' },
+        paint: { 'line-color': '#10b981', 'line-width': 4 }
+      });
+
+      map.addSource('active-track', {
+        type: 'geojson',
+        data: { type: 'Feature', geometry: { type: 'LineString', coordinates: [] } }
+      });
+      map.addLayer({
+        id: 'active-track-layer',
+        type: 'line',
+        source: 'active-track',
+        layout: { 'line-join': 'round', 'line-cap': 'round' },
+        paint: { 'line-color': '#ef4444', 'line-width': 4 }
+      });
+
+      // ស្រទាប់សម្រាប់វាស់ទំហំដី (Polygon ពណ៌ក្រហមដូចរូបគំរូ)
+      map.addSource('measure-poly-source', {
+        type: 'geojson',
+        data: { type: 'FeatureCollection', features: [] }
+      });
+      map.addLayer({
+        id: 'measure-poly-fill',
+        type: 'fill',
+        source: 'measure-poly-source',
+        paint: {
+          'fill-color': '#ef4444',
+          'fill-opacity': 0.22
+        }
+      });
+
+      map.addSource('measure-line-source', {
+        type: 'geojson',
+        data: { type: 'FeatureCollection', features: [] }
+      });
+      map.addLayer({
+        id: 'measure-line-layer',
+        type: 'line',
+        source: 'measure-line-source',
+        paint: {
+          'line-color': '#ef4444',
+          'line-width': 3.5
+        }
+      });
+
+      map.addSource('measure-points-source', {
+        type: 'geojson',
+        data: { type: 'FeatureCollection', features: [] }
+      });
+      map.addLayer({
+        id: 'measure-points-layer',
+        type: 'circle',
+        source: 'measure-points-source',
+        paint: {
+          'circle-radius': 5.5,
+          'circle-color': '#ef4444',
+          'circle-stroke-width': 2,
+          'circle-stroke-color': '#ffffff'
+        }
+      });
+
+      map.addSource('custom-vector', {
+        type: 'geojson',
+        data: { type: 'FeatureCollection', features: [] }
+      });
+      map.addLayer({
+        id: 'custom-vector-layer',
+        type: 'line',
+        source: 'custom-vector',
+        paint: { 'line-color': '#38bdf8', 'line-width': 3 }
+      });
+
+      renderSavedData();
+    });
+
+    map.on('rotate', () => {
+      const bearing = Math.round((map.getBearing() + 360) % 360);
+      updateCompassUI(bearing);
+    });
+
+    function updateCompassUI(deg) {
+      const dial = document.getElementById('compass-dial');
+      const readout = document.getElementById('heading-readout');
+      dial.style.transform = `rotate(${-deg}deg)`;
+
+      let dir = "N";
+      if (deg >= 337.5 || deg < 22.5) dir = "N";
+      else if (deg >= 22.5 && deg < 67.5) dir = "NE";
+      else if (deg >= 67.5 && deg < 112.5) dir = "E";
+      else if (deg >= 112.5 && deg < 157.5) dir = "SE";
+      else if (deg >= 157.5 && deg < 202.5) dir = "S";
+      else if (deg >= 202.5 && deg < 247.5) dir = "SW";
+      else if (deg >= 247.5 && deg < 292.5) dir = "W";
+      else if (deg >= 292.5 && deg < 337.5) dir = "NW";
+
+      readout.innerText = `${deg}° ${dir}`;
+    }
+
+    function startCompassSensor() {
+      if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+        DeviceOrientationEvent.requestPermission()
+          .then(res => {
+            if (res === 'granted') {
+              window.addEventListener('deviceorientation', handleDeviceCompass, true);
+            }
+          })
+          .catch(() => {});
+      } else {
+        window.addEventListener('deviceorientationabsolute', handleDeviceCompass, true);
+        window.addEventListener('deviceorientation', handleDeviceCompass, true);
+      }
+    }
+
+    let lastBearingUpdate = 0;
+    function handleDeviceCompass(e) {
+      let heading = null;
+      if (e.webkitCompassHeading !== undefined && e.webkitCompassHeading !== null) {
+        heading = e.webkitCompassHeading;
+      } else if (e.alpha !== null) {
+        heading = 360 - e.alpha;
+      }
+
+      if (heading !== null && !isNaN(heading)) {
+        appState.deviceHeading = heading;
+        if (appState.headingLock) {
+          const now = Date.now();
+          if (now - lastBearingUpdate > 80) {
+            lastBearingUpdate = now;
+            map.setBearing(heading);
+          }
+        }
+      }
+    }
+
+    document.body.addEventListener('touchstart', () => {
+      startCompassSensor();
+    }, { once: true });
+
+    function toggleHeadingLock() {
+      if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+        DeviceOrientationEvent.requestPermission()
+          .then(res => {
+            if (res === 'granted') {
+              window.addEventListener('deviceorientation', handleDeviceCompass, true);
+              appState.headingLock = !appState.headingLock;
+              document.getElementById('btn-heading-lock').classList.toggle('heading-active', appState.headingLock);
+              if (appState.headingLock) map.easeTo({ bearing: appState.deviceHeading, duration: 300 });
+            } else {
+              alert("សូមអនុញ្ញាតសិទ្ធិត្រីវិស័យ (Allow) ដើម្បីឱ្យផែនទីបង្វិលតាមក្បាលទូរស័ព្ទ!");
+            }
+          })
+          .catch(() => {});
+      } else {
+        appState.headingLock = !appState.headingLock;
+        document.getElementById('btn-heading-lock').classList.toggle('heading-active', appState.headingLock);
+        if (appState.headingLock) map.easeTo({ bearing: appState.deviceHeading, duration: 300 });
+      }
+    }
+
+    function resetNorth() {
+      appState.headingLock = false;
+      document.getElementById('btn-heading-lock').classList.remove('heading-active');
+      map.easeTo({ bearing: 0, pitch: 0, duration: 350 });
+      updateCompassUI(0);
+    }
+
+    function toUTM48N(lat, lng) {
+      const [easting, northing] = proj4("EPSG:4326", "EPSG:32648", [lng, lat]);
+      return { e: Math.round(easting), n: Math.round(northing) };
+    }
+
+    function fromUTM48N(e, n) {
+      const [lng, lat] = proj4("EPSG:32648", "EPSG:4326", [parseFloat(e), parseFloat(n)]);
+      return { lat, lng };
+    }
+
+    function updateHUD(lat, lng, acc = 0, alt = 0) {
+      const systemLabel = document.getElementById('coord-system-label');
+      const coordDisplay = document.getElementById('coord-display');
+      if (appState.coordMode === 'UTM') {
+        systemLabel.innerText = "UTM ZONE 48N (WGS84)";
+        const utm = toUTM48N(lat, lng);
+        coordDisplay.innerText = `E: ${utm.e}  |  N: ${utm.n}`;
+      } else {
+        systemLabel.innerText = "WGS84 (LAT / LON)";
+        coordDisplay.innerText = `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
+      }
+      document.getElementById('accuracy-display').innerText = `លម្អៀង: ±${Math.round(acc)} m`;
+      document.getElementById('elevation-display').innerText = `កម្ពស់: ${alt ? Math.round(alt) + ' m' : '--'}`;
+    }
+
+    function smoothCoordinates(points) {
+      if (!points || points.length < 3) return points.map(p => [p[1], p[0]]);
+      let coords = points.map(p => [p[1], p[0]]);
+      for (let iter = 0; iter < 2; iter++) {
+        const smoothed = [coords[0]];
+        for (let i = 0; i < coords.length - 1; i++) {
+          const p0 = coords[i];
+          const p1 = coords[i + 1];
+          smoothed.push(
+            [0.75 * p0[0] + 0.25 * p1[0], 0.75 * p0[1] + 0.25 * p1[1]],
+            [0.25 * p0[0] + 0.75 * p1[0], 0.25 * p0[1] + 0.75 * p1[1]]
+          );
+        }
+        smoothed.push(coords[coords.length - 1]);
+        coords = smoothed;
+      }
+      return coords;
+    }
+
+    function getDistanceMeters(lat1, lon1, lat2, lon2) {
+      const R = 6371e3;
+      const φ1 = lat1 * Math.PI / 180, φ2 = lat2 * Math.PI / 180;
+      const Δφ = (lat2 - lat1) * Math.PI / 180, Δλ = (lon2 - lon1) * Math.PI / 180;
+      const a = Math.sin(Δφ/2) * Math.sin(Δφ/2) + Math.cos(φ1) * Math.cos(φ2) * Math.sin(Δλ/2) * Math.sin(Δλ/2);
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function calculateUTMAreaSqMeters(lngLatArray) {
+      if (lngLatArray.length < 3) return 0;
+      const utmPts = lngLatArray.map(([lng, lat]) => proj4("EPSG:4326", "EPSG:32648", [lng, lat]));
+      let area = 0;
+      for (let i = 0; i < utmPts.length; i++) {
+        const j = (i + 1) % utmPts.length;
+        area += utmPts[i][0] * utmPts[j][1];
+        area -= utmPts[j][0] * utmPts[i][1];
+      }
+      return Math.abs(area) / 2;
+    }
+
+    if ("geolocation" in navigator) {
+      navigator.geolocation.watchPosition(
+        (pos) => {
+          const { latitude, longitude, accuracy, altitude, heading } = pos.coords;
+          currentPos = { lat: latitude, lng: longitude, acc: accuracy, alt: altitude };
+
+          document.getElementById('gps-status').innerText = "GPS ដំណើរការល្អ";
+          userMarker.setLngLat([longitude, latitude]);
+
+          if (appState.headingLock && heading !== null && !isNaN(heading) && pos.coords.speed > 0.8) {
+            map.setBearing(heading);
+          }
+
+          if (appState.followGPS) {
+            map.easeTo({ center: [longitude, latitude], duration: 400 });
+          }
+
+          updateHUD(latitude, longitude, accuracy, altitude);
+
+          if (appState.isRecording && accuracy <= 35) {
+            document.getElementById('track-live-indicator').style.display = 'inline';
+            const lastPt = appState.currentTrack[appState.currentTrack.length - 1];
+            if (!lastPt) {
+              appState.currentTrack.push([latitude, longitude, Date.now()]);
+            } else {
+              const dist = getDistanceMeters(lastPt[0], lastPt[1], latitude, longitude);
+              if (dist >= 3 && dist <= 150) {
+                const sLat = (lastPt[0] * 0.25) + (latitude * 0.75);
+                const sLng = (lastPt[1] * 0.25) + (longitude * 0.75);
+                appState.currentTrack.push([sLat, sLng, Date.now()]);
+                localStorage.setItem('phanna_active_track', JSON.stringify(appState.currentTrack));
+              }
+            }
+            if (map.getSource('active-track')) {
+              map.getSource('active-track').setData({
+                type: 'Feature',
+                geometry: { type: 'LineString', coordinates: smoothCoordinates(appState.currentTrack) }
+              });
+            }
+          }
+        },
+        () => {
+          document.getElementById('gps-status').innerText = "រង់ចាំផ្កាយរណប...";
+        },
+        { enableHighAccuracy: true, maximumAge: 0, timeout: 10000 }
+      );
+    }
+
+    map.on('move', () => {
+      if (!appState.followGPS) {
+        const c = map.getCenter();
+        updateHUD(c.lat, c.lng, currentPos.acc, currentPos.alt);
+      }
+    });
+
+    map.on('click', (e) => {
+      if (appState.measureMode) {
+        appState.measurePoints.push([e.lngLat.lng, e.lngLat.lat]);
+        updateMeasureGraphicsAndText();
+      }
+    });
+
+    function startMeasure(mode) {
+      appState.measureMode = mode;
+      appState.measurePoints = [];
+      document.getElementById('measure-banner').style.display = 'flex';
+      updateMeasureGraphicsAndText();
+    }
+
+    function undoMeasurePoint() {
+      if (appState.measurePoints.length > 0) {
+        appState.measurePoints.pop();
+        updateMeasureGraphicsAndText();
+      }
+    }
+
+    function clearMeasure() {
+      appState.measurePoints = [];
+      updateMeasureGraphicsAndText();
+    }
+
+    function stopMeasure() {
+      appState.measureMode = null;
+      appState.measurePoints = [];
+      updateMeasureGraphicsAndText();
+      document.getElementById('measure-banner').style.display = 'none';
+    }
+
+    function updateMeasureGraphicsAndText() {
+      const pts = appState.measurePoints;
+      const resultEl = document.getElementById('measure-result');
+      const pdfBtn = document.getElementById('btn-export-land-pdf');
+
+      if (map.getSource('measure-points-source')) {
+        map.getSource('measure-points-source').setData({
+          type: 'FeatureCollection',
+          features: pts.map(c => ({ type: 'Feature', geometry: { type: 'Point', coordinates: c } }))
+        });
+      }
+
+      if (appState.measureMode === 'area') {
+        const closedCoords = pts.length >= 3 ? [...pts, pts[0]] : pts;
+        if (map.getSource('measure-line-source')) {
+          map.getSource('measure-line-source').setData({
+            type: 'FeatureCollection',
+            features: closedCoords.length >= 2 ? [{ type: 'Feature', geometry: { type: 'LineString', coordinates: closedCoords } }] : []
+          });
+        }
+        if (map.getSource('measure-poly-source')) {
+          map.getSource('measure-poly-source').setData({
+            type: 'FeatureCollection',
+            features: pts.length >= 3 ? [{ type: 'Feature', geometry: { type: 'Polygon', coordinates: [closedCoords] } }] : []
+          });
+        }
+
+        if (pts.length < 3) {
+          pdfBtn.style.display = 'none';
+          resultEl.innerHTML = `📐 <b>វាស់ទំហំដី៖</b> ចុចយ៉ាងតិច 3 ជ្រុង (បាន ${pts.length} ចំណុច)`;
+        } else {
+          pdfBtn.style.display = 'inline-block';
+          const areaSqM = calculateUTMAreaSqMeters(pts);
+          const areaHa = areaSqM / 10000;
+          let perim = 0;
+          for (let i = 0; i < pts.length; i++) {
+            const next = pts[(i + 1) % pts.length];
+            perim += getDistanceMeters(pts[i][1], pts[i][0], next[1], next[0]);
+          }
+          const perimText = perim >= 1000 ? `${(perim / 1000).toFixed(2)} km` : `${Math.round(perim)} m`;
+          resultEl.innerHTML = `📐 <b>ទំហំដី៖ <span style="color:#34d399; font-size:14px;">${areaHa.toFixed(2)} ហិកតា</span></b> (${Math.round(areaSqM).toLocaleString()} m²)<br>📏 បរិមាត្រជុំវិញ៖ ${perimText}`;
+        }
+      } else if (appState.measureMode === 'distance') {
+        pdfBtn.style.display = 'none';
+        if (map.getSource('measure-poly-source')) {
+          map.getSource('measure-poly-source').setData({ type: 'FeatureCollection', features: [] });
+        }
+        if (map.getSource('measure-line-source')) {
+          map.getSource('measure-line-source').setData({
+            type: 'FeatureCollection',
+            features: pts.length >= 2 ? [{ type: 'Feature', geometry: { type: 'LineString', coordinates: pts } }] : []
+          });
+        }
+
+        let totalDist = 0;
+        for (let i = 1; i < pts.length; i++) {
+          totalDist += getDistanceMeters(pts[i-1][1], pts[i-1][0], pts[i][1], pts[i][0]);
+        }
+        const distText = totalDist >= 1000 ? `${(totalDist / 1000).toFixed(2)} km (${Math.round(totalDist)} m)` : `${Math.round(totalDist)} m`;
+        resultEl.innerHTML = `📏 <b>ចម្ងាយផ្លូវសរុប៖ <span style="color:#34d399; font-size:14px;">${distText}</span></b>`;
+      }
+    }
+
+    // មុខងារបង្កើតឯកសារ PDF ប្លង់ដីតាមរូបគំរូ (មានសណ្ឋានដី + ទំហំហិកតា + តារាងនិយាមកា ID/X/Y + សញ្ញាសម្គាល់ទិសដៅ N,E,S,W)
+    async function exportLandSurveyPDF() {
+      const pts = appState.measurePoints;
+      if (pts.length < 3) return alert("សូមចុចជ្រុងដីយ៉ាងតិច 3 ចំណុចសិន!");
+
+      const btn = document.getElementById('btn-export-land-pdf');
+      const oldText = btn.innerText;
+      btn.innerText = "⏳ កំពុងបង្កើត PDF...";
+
+      try {
+        // 1. បង្វិលផែនទីទៅទិសជើង (North = 0°) ដើម្បីឱ្យត្រូវតាមសញ្ញាសម្គាល់ទិសដៅ N
+        const prevHeadingLock = appState.headingLock;
+        appState.headingLock = false;
+        document.getElementById('btn-heading-lock').classList.remove('heading-active');
+        map.jumpTo({ bearing: 0, pitch: 0 });
+
+        // តម្រូវឱ្យដីស្ថិតនៅកណ្តាលអេក្រង់ល្មមស្អាត
+        const bounds = new maplibregl.LngLatBounds();
+        pts.forEach(p => bounds.extend(p));
+        map.fitBounds(bounds, { padding: 85, duration: 0 });
+
+        await new Promise(r => setTimeout(r, 450));
+
+        // 2. ចាប់យកផ្ទាំងរូបភាពផែនទី និងគូរខ្សែព្រំដី + លេខជ្រុង + អក្សរទំហំហិកតា
+        const mapCanvas = map.getCanvas();
+        const outW = 1280;
+        const outH = 960;
+        const compCanvas = document.createElement('canvas');
+        compCanvas.width = outW;
+        compCanvas.height = outH;
+        const ctx = compCanvas.getContext('2d');
+
+        // កាត់យកផ្នែកកណ្តាលនៃផែនទីតាមសមាមាត្រ 4:3
+        const srcW = mapCanvas.width;
+        const srcH = mapCanvas.height;
+        const targetRatio = outW / outH;
+        let cropW = srcW, cropH = srcH, cropX = 0, cropY = 0;
+
+        if (srcW / srcH > targetRatio) {
+          cropW = srcH * targetRatio;
+          cropX = (srcW - cropW) / 2;
+        } else {
+          cropH = srcW / targetRatio;
+          cropY = (srcH - cropH) / 2;
+        }
+
+        ctx.drawImage(mapCanvas, cropX, cropY, cropW, cropH, 0, 0, outW, outH);
+
+        // បម្លែងកូអរដោនេជ្រុងដីទៅជាទីតាំង Pixel លើ Canvas ថ្មី
+        const scaleX = outW / cropW;
+        const scaleY = outH / cropH;
+        const dpr = window.devicePixelRatio || 1;
+
+        const polyPixels = pts.map(lngLat => {
+          const proj = map.project(lngLat);
+          const px = (proj.x * dpr - cropX) * scaleX;
+          const py = (proj.y * dpr - cropY) * scaleY;
+          return { x: px, y: py };
+        });
+
+        // គូរផ្ទៃដីស្រអាប់បន្តិច និងខ្សែព្រំដីពណ៌ក្រហមដិត
+        ctx.beginPath();
+        polyPixels.forEach((p, i) => {
+          if (i === 0) ctx.moveTo(p.x, p.y);
+          else ctx.lineTo(p.x, p.y);
+        });
+        ctx.closePath();
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+        ctx.fill();
+        ctx.lineWidth = 6;
+        ctx.strokeStyle = '#ef4444';
+        ctx.stroke();
+
+        // គូរចំណុចក្រហម និងលេខជ្រុង 1, 2, 3...
+        let sumX = 0, sumY = 0;
+        polyPixels.forEach((p, idx) => {
+          sumX += p.x;
+          sumY += p.y;
+
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, 7, 0, Math.PI * 2);
+          ctx.fillStyle = '#ef4444';
+          ctx.fill();
+          ctx.lineWidth = 2.5;
+          ctx.strokeStyle = '#ffffff';
+          ctx.stroke();
+
+          ctx.font = 'bold 24px sans-serif';
+          ctx.lineWidth = 5;
+          ctx.strokeStyle = '#000000';
+          ctx.strokeText(`${idx + 1}`, p.x - 18, p.y - 12);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillText(`${idx + 1}`, p.x - 18, p.y - 12);
+        });
+
+        // សរសេរអក្សរទំហំហិកតានៅកណ្តាលដី ("ទំហំ X.XX ហិកតា")
+        const areaHa = (calculateUTMAreaSqMeters(pts) / 10000).toFixed(2);
+        const centerX = sumX / polyPixels.length;
+        const centerY = sumY / polyPixels.length;
+        const areaText = `ទំហំ ${areaHa} ហិកតា`;
+
+        ctx.font = 'bold 42px "Khmer OS Battambang", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.lineWidth = 8;
+        ctx.strokeStyle = 'rgba(0, 0, 0, 0.88)';
+        ctx.strokeText(areaText, centerX, centerY);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText(areaText, centerX, centerY);
+
+        const mapImgData = compCanvas.toDataURL('image/jpeg', 0.94);
+
+        // 3. បង្កើត Canvas ទាំងមូលទំហំ A4 Landscape (2970 x 2100 px) ដើម្បីរក្សាអក្សរខ្មែរច្បាស់ឥតខ្ចោះ
+        const pageCanvas = document.createElement('canvas');
+        pageCanvas.width = 2970;
+        pageCanvas.height = 2100;
+        const pCtx = pageCanvas.getContext('2d');
+
+        // ផ្ទៃពណ៌ស
+        pCtx.fillStyle = '#ffffff';
+        pCtx.fillRect(0, 0, 2970, 2100);
+
+        // គូររូបផែនទីខាងឆ្វេង និងស៊ុមខ្មៅដិត
+        const mapBox = { x: 80, y: 80, w: 2040, h: 1940 };
+        const mapImgObj = new Image();
+        mapImgObj.src = mapImgData;
+        await new Promise(res => { mapImgObj.onload = res; });
+
+        pCtx.drawImage(mapImgObj, mapBox.x, mapBox.y, mapBox.w, mapBox.h);
+        pCtx.lineWidth = 8;
+        pCtx.strokeStyle = '#0f172a';
+        pCtx.strokeRect(mapBox.x, mapBox.y, mapBox.w, mapBox.h);
+
+        // 4. គូរតារាងនិយាមកាខាងស្តាំលើ (ID | X | Y)
+        const tblX = 2190;
+        const tblY = 80;
+        const colW = [140, 280, 280];
+        const totalTblW = colW[0] + colW[1] + colW[2];
+        const rowH = 68;
+
+        // ក្បាលតារាងពណ៌ខ្មៅ អក្សរពណ៌ស
+        pCtx.fillStyle = '#0f172a';
+        pCtx.fillRect(tblX, tblY, totalTblW, rowH);
+
+        pCtx.fillStyle = '#ffffff';
+        pCtx.font = 'bold 34px sans-serif';
+        pCtx.textAlign = 'center';
+        pCtx.textBaseline = 'middle';
+        pCtx.fillText('ID', tblX + colW[0] / 2, tblY + rowH / 2);
+        pCtx.fillText('X', tblX + colW[0] + colW[1] / 2, tblY + rowH / 2);
+        pCtx.fillText('Y', tblX + colW[0] + colW[1] + colW[2] / 2, tblY + rowH / 2);
+
+        // ជួរទិន្នន័យនិយាមកានីមួយៗ
+        pCtx.font = 'bold 32px sans-serif';
+        pts.forEach((lngLat, i) => {
+          const utm = toUTM48N(lngLat[1], lngLat[0]);
+          const ry = tblY + rowH * (i + 1);
+
+          pCtx.fillStyle = i % 2 === 0 ? '#ffffff' : '#f8fafc';
+          pCtx.fillRect(tblX, ry, totalTblW, rowH);
+
+          pCtx.lineWidth = 3;
+          pCtx.strokeStyle = '#0f172a';
+          pCtx.strokeRect(tblX, ry, colW[0], rowH);
+          pCtx.strokeRect(tblX + colW[0], ry, colW[1], rowH);
+          pCtx.strokeRect(tblX + colW[0] + colW[1], ry, colW[2], rowH);
+
+          pCtx.fillStyle = '#0f172a';
+          pCtx.fillText(`${i + 1}`, tblX + colW[0] / 2, ry + rowH / 2);
+          pCtx.fillText(`${utm.e}`, tblX + colW[0] + colW[1] / 2, ry + rowH / 2);
+          pCtx.fillText(`${utm.n}`, tblX + colW[0] + colW[1] + colW[2] / 2, ry + rowH / 2);
+        });
+
+        // 5. គូរសញ្ញាសម្គាល់ទិសដៅ (Compass Rose N, E, S, W) នៅខាងស្តាំក្រោម
+        const compCenterX = tblX + totalTblW / 2;
+        const compCenterY = Math.max(tblY + rowH * (pts.length + 1) + 360, 1420);
+        drawCompassRose(pCtx, compCenterX, compCenterY, 210);
+
+        // 6. បង្កើតឯកសារ PDF (A4 Landscape) និងទាញយក
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF({
+          orientation: 'landscape',
+          unit: 'mm',
+          format: 'a4'
+        });
+
+        const finalPageImg = pageCanvas.toDataURL('image/jpeg', 0.92);
+        doc.addImage(finalPageImg, 'JPEG', 0, 0, 297, 210);
+        doc.save(`Phanna_Maps_Land_${areaHa}ha.pdf`);
+
+        btn.innerText = oldText;
+      } catch (err) {
+        btn.innerText = oldText;
+        alert("មានបញ្ហាក្នុងការបង្កើត PDF៖ " + err.message);
+      }
+    }
+
+    // គូរសញ្ញាសម្គាល់ទិសដៅ (Compass Rose) ដូចរូបគំរូ
+    function drawCompassRose(ctx, cx, cy, r) {
+      ctx.save();
+      ctx.translate(cx, cy);
+
+      // រង្វង់ខាងក្រៅ និងខាងក្នុង
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.62, 0, Math.PI * 2);
+      ctx.lineWidth = 14;
+      ctx.strokeStyle = '#000000';
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.48, 0, Math.PI * 2);
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = '#000000';
+      ctx.stroke();
+
+      // កាំរស្មីតូច ៤ ទិសបន្ទាប់បន្សំ (NE, SE, SW, NW)
+      for (let i = 0; i < 4; i++) {
+        ctx.save();
+        ctx.rotate((Math.PI / 4) + (i * Math.PI / 2));
+        ctx.beginPath();
+        ctx.moveTo(0, -r * 0.68);
+        ctx.lineTo(r * 0.11, 0);
+        ctx.lineTo(0, 0);
+        ctx.closePath();
+        ctx.fillStyle = '#000000';
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.moveTo(0, -r * 0.68);
+        ctx.lineTo(-r * 0.11, 0);
+        ctx.lineTo(0, 0);
+        ctx.closePath();
+        ctx.fillStyle = '#ffffff';
+        ctx.fill();
+        ctx.lineWidth = 3;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // កាំរស្មីធំ ៤ ទិសគោល (N, E, S, W)
+      for (let i = 0; i < 4; i++) {
+        ctx.save();
+        ctx.rotate(i * Math.PI / 2);
+
+        // ចំហៀងស្តាំពណ៌ខ្មៅ
+        ctx.beginPath();
+        ctx.moveTo(0, -r);
+        ctx.lineTo(r * 0.16, 0);
+        ctx.lineTo(0, 0);
+        ctx.closePath();
+        ctx.fillStyle = '#000000';
+        ctx.fill();
+
+        // ចំហៀងឆ្វេងពណ៌ស
+        ctx.beginPath();
+        ctx.moveTo(0, -r);
+        ctx.lineTo(-r * 0.16, 0);
+        ctx.lineTo(0, 0);
+        ctx.closePath();
+        ctx.fillStyle = '#ffffff';
+        ctx.fill();
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = '#000000';
+        ctx.stroke();
+
+        ctx.restore();
+      }
+
+      // អក្សរ N, E, S, W
+      ctx.fillStyle = '#000000';
+      ctx.font = 'bold 34px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('N', 0, -r - 28);
+      ctx.fillText('S', 0, r + 28);
+      ctx.fillText('E', r + 28, 0);
+      ctx.fillText('W', -r - 30, 0);
+
+      ctx.restore();
+    }
+
+    function cycleBasemap() {
+      appState.basemapIndex = (appState.basemapIndex + 1) % basemapStyles.length;
+      const styleObj = basemapStyles[appState.basemapIndex];
+      const src = map.getSource('basemap');
+      if (src) src.setTiles(styleObj.tiles);
+    }
+
+    function locateUser() {
+      appState.followGPS = !appState.followGPS;
+      document.getElementById('btn-locate').classList.toggle('primary-active', appState.followGPS);
+      map.flyTo({ center: [currentPos.lng, currentPos.lat], zoom: 16 });
+      updateHUD(currentPos.lat, currentPos.lng, currentPos.acc, currentPos.alt);
+    }
+
+    function quickDropPOI() {
+      const center = map.getCenter();
+      const name = prompt("បញ្ចូលឈ្មោះចំណុច (ឧ. បង្គោលព្រំប្រទល់, គល់ឈើ):", `ចំណុចទី ${appState.pois.length + 1}`);
+      if (!name) return;
+
+      const utm = toUTM48N(center.lat, center.lng);
+      appState.pois.push({
+        id: Date.now(),
+        name,
+        lat: center.lat,
+        lng: center.lng,
+        utmE: utm.e,
+        utmN: utm.n,
+        time: new Date().toLocaleString('km-KH')
+      });
+      saveData();
+      renderSavedData();
+    }
+
+    let activeTab = null;
+    function selectNav(tab) {
+      const sheet = document.getElementById('bottom-sheet');
+      const isCurrentlyOpen = sheet.classList.contains('open');
+
+      document.querySelectorAll('.nav-circle-btn').forEach(el => el.classList.remove('active'));
+
+      if (activeTab === tab && isCurrentlyOpen) {
+        closeSheet();
+        activeTab = null;
+      } else {
+        document.getElementById(`nav-${tab}`).classList.add('active');
+        activeTab = tab;
+        openSheet(tab);
+      }
+    }
+
+    function openSheet(type) {
+      const sheet = document.getElementById('bottom-sheet');
+      const title = document.getElementById('sheet-title');
+      const content = document.getElementById('sheet-content');
+      sheet.classList.add('open');
+
+      if (type === 'tracks') {
+        title.innerText = "កត់ត្រាផ្លូវល្បាត (Tracks)";
+        content.innerHTML = `
+          <button class="btn ${appState.isRecording ? 'btn-danger' : 'btn-primary'}" onclick="toggleRecordTrack()">
+            ${appState.isRecording ? '⏹ បញ្ឈប់ និងរក្សាទុកផ្លូវល្បាត' : '⏺ ចាប់ផ្តើមកត់ត្រាផ្លូវល្បាត (Start Track)'}
+          </button>
+          <div style="margin-top:8px;">
+            ${appState.tracks.length === 0 ? '<p style="font-size:12px;color:#64748b;text-align:center;">មិនទាន់មានទិន្នន័យផ្លូវល្បាតទេ</p>' : ''}
+            ${appState.tracks.map((t, idx) => `
+              <div class="list-item">
+                <div class="list-item-info" onclick="zoomToTrack(${idx})" style="cursor:pointer;">
+                  <h4>🛣 ${t.name}</h4>
+                  <p>${t.points.length} ចំណុច • ${t.date}</p>
+                </div>
+                <button onclick="deleteTrack(${idx})" style="border:none;background:#fee2e2;color:#b91c1c;padding:6px 10px;border-radius:8px;">លុប</button>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      } else if (type === 'routes') {
+        title.innerText = "វាស់ទំហំដី & ចេញប្លង់ PDF";
+        content.innerHTML = `
+          <p style="font-size:12px;color:#64748b;margin-bottom:10px;">ចុចដាក់ចំណុចតាមជ្រុងដី រួចចុច <b>«ចេញជា PDF ប្លង់ដី»</b> ដើម្បីទទួលបានផែនទីសណ្ឋានដី ទំហំហិកតា តារាងនិយាមកា និងសញ្ញាសម្គាល់ទិសដៅ៖</p>
+          <button class="btn btn-primary" onclick="closeSheet(); startMeasure('area');">📐 ចាប់ផ្តើមវាស់ទំហំដី (ហិកតា + PDF)</button>
+          <button class="btn btn-dark" onclick="closeSheet(); startMeasure('distance');">📏 វាស់ចម្ងាយផ្លូវ (m / km)</button>
+        `;
+      } else if (type === 'pois') {
+        title.innerText = `ចំណុចទីតាំងសំខាន់ៗ (${appState.pois.length})`;
+        content.innerHTML = `
+          <button class="btn btn-primary" onclick="quickDropPOI(); openSheet('pois');">+ បោះចំណុចនៅកណ្តាលអេក្រង់</button>
+          ${appState.pois.map((p, idx) => `
+            <div class="list-item">
+              <div class="list-item-info" onclick="map.flyTo({center:[${p.lng}, ${p.lat}], zoom:18}); closeSheet();" style="cursor:pointer;">
+                <h4>📍 ${p.name}</h4>
+                <p>E: ${p.utmE} | N: ${p.utmN}</p>
+              </div>
+              <button onclick="deletePOI(${idx})" style="border:none;background:#fee2e2;color:#b91c1c;padding:6px 10px;border-radius:8px;">លុប</button>
+            </div>
+          `).join('')}
+        `;
+      } else if (type === 'maps') {
+        title.innerText = "បញ្ចូលផែនទី GeoPDF ត្រូវទីតាំង GPS";
+        content.innerHTML = `
+          <div class="loading-box" id="pdf-loading">⏳ កំពុងអានកូអរដោនេ GeoPDF និងបម្លែងផែនទីច្បាស់ (HD) សូមរង់ចាំ...</div>
+          
+          <div class="input-group">
+            <label>1. ជ្រើសរើសឯកសារផែនទី (.pdf, .kml, .geojson, .jpg, .png)</label>
+            <input type="file" id="map-file-input" accept=".pdf,.kml,.geojson,.json,.jpg,.jpeg,.png,application/pdf" onchange="handleMapUpload(event)" />
+          </div>
+
+          <div id="geo-status-msg" style="display:none; font-size:12px; font-weight:700; padding:8px; border-radius:10px; margin-bottom:8px;"></div>
+
+          <div id="georef-box" style="display:none; background:#f8fafc; padding:10px; border-radius:12px; border:1px solid #cbd5e1; margin-bottom:10px;">
+            <p style="font-size:12px; font-weight:800; color:#0f172a; margin-bottom:6px;">📍 កូអរដោនេជ្រុងផែនទី (UTM Zone 48N)</p>
+            <div class="grid-2">
+              <div class="input-group">
+                <label>ជ្រុងក្រោម-ឆ្វេង (Min E)</label>
+                <input type="number" id="utm-min-e" />
+              </div>
+              <div class="input-group">
+                <label>ជ្រុងក្រោម-ឆ្វេង (Min N)</label>
+                <input type="number" id="utm-min-n" />
+              </div>
+              <div class="input-group">
+                <label>ជ្រុងលើ-ស្តាំ (Max E)</label>
+                <input type="number" id="utm-max-e" />
+              </div>
+              <div class="input-group">
+                <label>ជ្រុងលើ-ស្តាំ (Max N)</label>
+                <input type="number" id="utm-max-n" />
+              </div>
+            </div>
+            <button class="btn btn-primary" onclick="applyGeoreferencedImage()">✅ បង្ហាញផែនទីនេះលើ GPS</button>
+          </div>
+
+          ${appState.overlayImageUrl ? `
+            <div style="margin-top:8px; padding-top:8px; border-top:1px solid #e2e8f0;">
+              <button class="btn btn-dark" onclick="closeSheet(); document.getElementById('adjuster-panel').style.display='block';">🎛 បើកផ្ទាំងតម្រូវទីតាំង ខ្នាត & មុំបង្វិល</button>
+              <button class="btn btn-danger" onclick="removeOverlayMap()">🗑 ដកផែនទីត្រួតលើចេញ</button>
+            </div>
+          ` : ''}
+        `;
+      } else if (type === 'search') {
+        title.innerText = "ស្វែងរកតាមកូអរដោនេ (Go To Coordinate)";
+        content.innerHTML = `
+          <div class="input-group">
+            <label>Easting (X) - ឧ. 550211</label>
+            <input type="number" id="search-e" placeholder="បញ្ចូលលេខ Easting..." />
+          </div>
+          <div class="input-group">
+            <label>Northing (Y) - ឧ. 1520939</label>
+            <input type="number" id="search-n" placeholder="បញ្ចូលលេខ Northing..." />
+          </div>
+          <button class="btn btn-primary" onclick="goToUTM()">ទៅកាន់ទីតាំងនេះ</button>
+        `;
+      } else if (type === 'settings') {
+        title.innerText = "ការកំណត់ Phanna Maps";
+        content.innerHTML = `
+          <div class="input-group">
+            <label>ជ្រើសរើសទម្រង់កូអរដោនេ</label>
+            <select onchange="changeCoordMode(this.value)">
+              <option value="UTM" ${appState.coordMode === 'UTM' ? 'selected' : ''}>UTM Zone 48N (Easting / Northing)</option>
+              <option value="WGS84" ${appState.coordMode === 'WGS84' ? 'selected' : ''}>WGS84 (Latitude / Longitude)</option>
+            </select>
+          </div>
+        `;
+      } else if (type === 'export') {
+        title.innerText = "នាំចេញទិន្នន័យ (Phanna Maps Export)";
+        content.innerHTML = `
+          <button class="btn btn-dark" onclick="exportCSV()">📄 ទាញយកជា CSV (Excel / UTM 48P)</button>
+          <button class="btn btn-primary" onclick="exportGeoJSON()">🌍 ទាញយកជា GeoJSON (QGIS / Avenza)</button>
+        `;
+      }
+    }
+
+    function closeSheet() {
+      document.getElementById('bottom-sheet').classList.remove('open');
+      document.querySelectorAll('.nav-circle-btn').forEach(el => el.classList.remove('active'));
+      activeTab = null;
+    }
+
+    function extractGeoPDFBounds(arrayBuffer) {
+      try {
+        const bytes = new Uint8Array(arrayBuffer);
+        const decoder = new TextDecoder('latin1');
+        const rawPdfText = decoder.decode(bytes);
+
+        const gptsMatch = rawPdfText.match(/\/GPTS\s*\[\s*([-\d.\s]+)\]/);
+        const boundsMatch = rawPdfText.match(/\/Bounds\s*\[\s*([-\d.\s]+)\]/);
+
+        if (gptsMatch) {
+          const coords = gptsMatch[1].trim().split(/\s+/).map(Number);
+          if (coords.length >= 8) {
+            const lats = [coords[0], coords[2], coords[4], coords[6]];
+            const lngs = [coords[1], coords[3], coords[5], coords[7]];
+            const minLat = Math.min(...lats), maxLat = Math.max(...lats);
+            const minLng = Math.min(...lngs), maxLng = Math.max(...lngs);
+
+            let sw = toUTM48N(minLat, minLng);
+            let ne = toUTM48N(maxLat, maxLng);
+
+            if (boundsMatch) {
+              const b = boundsMatch[1].trim().split(/\s+/).map(Number);
+              if (b.length >= 4) {
+                const bxMin = Math.min(b[0], b[2]), bxMax = Math.max(b[0], b[2]);
+                const byMin = Math.min(b[1], b[3]), byMax = Math.max(b[1], b[3]);
+                const mapSpanE = ne.e - sw.e;
+                const mapSpanN = ne.n - sw.n;
+                const fracW = bxMax - bxMin;
+                const fracH = byMax - byMin;
+                if (fracW > 0.1 && fracH > 0.1) {
+                  return {
+                    isGeoPDF: true,
+                    minE: Math.round(sw.e - (bxMin / fracW) * mapSpanE),
+                    maxE: Math.round(ne.e + ((1 - bxMax) / fracW) * mapSpanE),
+                    minN: Math.round(sw.n - (byMin / fracH) * mapSpanN),
+                    maxN: Math.round(ne.n + ((1 - byMax) / fracH) * mapSpanN)
+                  };
+                }
+              }
+            }
+            return { isGeoPDF: true, minE: sw.e, minN: sw.n, maxE: ne.e, maxN: ne.n };
+          }
+        }
+      } catch (err) {}
+      return null;
+    }
+
+    let pendingImageUrl = null;
+
+    async function handleMapUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const fileName = file.name.toLowerCase();
+
+      if (fileName.endsWith('.kml') || fileName.endsWith('.geojson') || fileName.endsWith('.json')) {
+        const reader = new FileReader();
+        reader.onload = function(e) {
+          const text = e.target.result;
+          let geojson = fileName.endsWith('.kml')
+            ? toGeoJSON.kml(new DOMParser().parseFromString(text, 'text/xml'))
+            : JSON.parse(text);
+
+          if (map.getSource('custom-vector')) {
+            map.getSource('custom-vector').setData(geojson);
+          }
+          const coords = JSON.stringify(geojson).match(/\[10[0-9]\.\d+,\s*1[0-5]\.\d+\]/g);
+          if (coords && coords.length > 0) {
+            map.flyTo({ center: JSON.parse(coords[0]), zoom: 14 });
+          }
+          closeSheet();
+          alert("បានបញ្ចូលផែនទី KML/GeoJSON ជោគជ័យ!");
+        };
+        reader.readAsText(file);
+        return;
+      }
+
+      if (fileName.endsWith('.pdf') || file.type === 'application/pdf') {
+        const loadingEl = document.getElementById('pdf-loading');
+        const statusMsg = document.getElementById('geo-status-msg');
+        loadingEl.style.display = 'block';
+
+        try {
+          const arrayBuffer = await file.arrayBuffer();
+          const pdf = await pdfjsLib.getDocument({ data: arrayBuffer.slice(0) }).promise;
+          const page = await pdf.getPage(1);
+
+          const viewport = page.getViewport({ scale: 3.0 });
+          const canvas = document.createElement('canvas');
+          const context = canvas.getContext('2d');
+          canvas.width = viewport.width;
+          canvas.height = viewport.height;
+
+          await page.render({ canvasContext: context, viewport: viewport }).promise;
+          pendingImageUrl = canvas.toDataURL('image/jpeg', 0.92);
+
+          const geoData = extractGeoPDFBounds(arrayBuffer);
+
+          if (geoData && geoData.isGeoPDF) {
+            document.getElementById('utm-min-e').value = geoData.minE;
+            document.getElementById('utm-min-n').value = geoData.minN;
+            document.getElementById('utm-max-e').value = geoData.maxE;
+            document.getElementById('utm-max-n').value = geoData.maxN;
+
+            statusMsg.style.display = 'block';
+            statusMsg.style.background = '#dcfce7';
+            statusMsg.style.color = '#166534';
+            statusMsg.innerText = "✅ រកឃើញទិន្នន័យ GeoPDF ពិតប្រាកដ! ផែនទីនឹងត្រូវទីតាំង GPS ស្វ័យប្រវត្តិ។";
+          } else {
+            const textContent = await page.getTextContent();
+            const allText = textContent.items.map(i => i.str).join(' ');
+            const eMatches = allText.match(/\b[456]\d{5}\b/g);
+            const nMatches = allText.match(/\b1[3456]\d{5}\b/g);
+            const curUTM = toUTM48N(currentPos.lat, currentPos.lng);
+
+            document.getElementById('utm-min-e').value = (eMatches && eMatches.length >= 2) ? Math.min(...eMatches.map(Number)) : (curUTM.e - 12000);
+            document.getElementById('utm-max-e').value = (eMatches && eMatches.length >= 2) ? Math.max(...eMatches.map(Number)) : (curUTM.e + 12000);
+            document.getElementById('utm-min-n').value = (nMatches && nMatches.length >= 2) ? Math.min(...nMatches.map(Number)) : (curUTM.n - 12000);
+            document.getElementById('utm-max-n').value = (nMatches && nMatches.length >= 2) ? Math.max(...nMatches.map(Number)) : (curUTM.n + 12000);
+
+            statusMsg.style.display = 'block';
+            statusMsg.style.background = '#fff7ed';
+            statusMsg.style.color = '#9a3412';
+            statusMsg.innerText = "ℹ️ ឯកសារ PDF នេះគ្មានទិន្នន័យ GeoPDF បង្កប់ទេ បងអាចប្រើផ្ទាំងតម្រូវទីតាំង និងមុំបង្វិលដោយដៃបាន។";
+          }
+
+          loadingEl.style.display = 'none';
+          document.getElementById('georef-box').style.display = 'block';
+        } catch (err) {
+          loadingEl.style.display = 'none';
+          alert("មានបញ្ហាក្នុងការអានឯកសារ PDF៖ " + err.message);
+        }
+        return;
+      }
+
+      if (file.type.startsWith('image/')) {
+        const reader = new FileReader();
+        reader.onload = function(e) {
+          pendingImageUrl = e.target.result;
+          const curUTM = toUTM48N(currentPos.lat, currentPos.lng);
+          document.getElementById('utm-min-e').value = curUTM.e - 5000;
+          document.getElementById('utm-max-e').value = curUTM.e + 5000;
+          document.getElementById('utm-min-n').value = curUTM.n - 5000;
+          document.getElementById('utm-max-n').value = curUTM.n + 5000;
+          document.getElementById('georef-box').style.display = 'block';
+        };
+        reader.readAsDataURL(file);
+      }
+    }
+
+    function applyGeoreferencedImage() {
+      if (!pendingImageUrl) return;
+      const minE = parseFloat(document.getElementById('utm-min-e').value);
+      const minN = parseFloat(document.getElementById('utm-min-n').value);
+      const maxE = parseFloat(document.getElementById('utm-max-e').value);
+      const maxN = parseFloat(document.getElementById('utm-max-n').value);
+
+      appState.overlayUTM = { minE, minN, maxE, maxN };
+      appState.overlayRotationDeg = 0;
+      document.getElementById('rot-deg-label').innerText = "0.0°";
+      appState.overlayImageUrl = pendingImageUrl;
+
+      renderOverlayOnMap(true);
+      closeSheet();
+      document.getElementById('adjuster-panel').style.display = 'block';
+    }
+
+    function rotateUTMPoint(e, n, centerE, centerN, rad) {
+      const de = e - centerE;
+      const dn = n - centerN;
+      return {
+        e: centerE + (de * Math.cos(rad) - dn * Math.sin(rad)),
+        n: centerN + (de * Math.sin(rad) + dn * Math.cos(rad))
+      };
+    }
+
+    function renderOverlayOnMap(fitToBounds = false) {
+      if (!appState.overlayUTM || !appState.overlayImageUrl) return;
+      const { minE, minN, maxE, maxN } = appState.overlayUTM;
+
+      const centerE = (minE + maxE) / 2;
+      const centerN = (minN + maxN) / 2;
+      const rad = -(appState.overlayRotationDeg || 0) * Math.PI / 180;
+
+      const nwUTM = rotateUTMPoint(minE, maxN, centerE, centerN, rad);
+      const neUTM = rotateUTMPoint(maxE, maxN, centerE, centerN, rad);
+      const seUTM = rotateUTMPoint(maxE, minN, centerE, centerN, rad);
+      const swUTM = rotateUTMPoint(minE, minN, centerE, centerN, rad);
+
+      const nw = fromUTM48N(nwUTM.e, nwUTM.n);
+      const ne = fromUTM48N(neUTM.e, neUTM.n);
+      const se = fromUTM48N(seUTM.e, seUTM.n);
+      const sw = fromUTM48N(swUTM.e, swUTM.n);
+
+      const coordinates = [
+        [nw.lng, nw.lat],
+        [ne.lng, ne.lat],
+        [se.lng, se.lat],
+        [sw.lng, sw.lat]
+      ];
+
+      if (map.getSource('pdf-overlay')) {
+        map.getSource('pdf-overlay').setCoordinates(coordinates);
+      } else {
+        map.addSource('pdf-overlay', {
+          type: 'image',
+          url: appState.overlayImageUrl,
+          coordinates: coordinates
+        });
+        map.addLayer({
+          id: 'pdf-overlay-layer',
+          type: 'raster',
+          source: 'pdf-overlay',
+          minzoom: 0,
+          maxzoom: 24,
+          paint: { 'raster-opacity': appState.overlayOpacity }
+        }, 'saved-tracks-layer');
+      }
+
+      if (fitToBounds) {
+        map.fitBounds([[sw.lng, sw.lat], [ne.lng, ne.lat]], { padding: 30 });
+      }
+    }
+
+    const stepOptions = [10, 50, 200, 1000];
+    let stepIndex = 1;
+
+    function cycleNudgeStep() {
+      stepIndex = (stepIndex + 1) % stepOptions.length;
+      appState.nudgeStepMeters = stepOptions[stepIndex];
+      document.getElementById('nudge-step-btn').innerText = `ជំហាន: ${appState.nudgeStepMeters}m`;
+    }
+
+    function nudgeOverlay(dirE, dirN) {
+      if (!appState.overlayUTM) return;
+      const shiftE = dirE * appState.nudgeStepMeters;
+      const shiftN = dirN * appState.nudgeStepMeters;
+      appState.overlayUTM.minE += shiftE;
+      appState.overlayUTM.maxE += shiftE;
+      appState.overlayUTM.minN += shiftN;
+      appState.overlayUTM.maxN += shiftN;
+      renderOverlayOnMap(false);
+    }
+
+    function scaleOverlay(factor) {
+      if (!appState.overlayUTM) return;
+      const { minE, minN, maxE, maxN } = appState.overlayUTM;
+      const centerE = (minE + maxE) / 2;
+      const centerN = (minN + maxN) / 2;
+      const halfW = ((maxE - minE) / 2) * factor;
+      const halfH = ((maxN - minN) / 2) * factor;
+      appState.overlayUTM = {
+        minE: centerE - halfW,
+        maxE: centerE + halfW,
+        minN: centerN - halfH,
+        maxN: centerN + halfH
+      };
+      renderOverlayOnMap(false);
+    }
+
+    function rotateOverlay(deltaDeg) {
+      if (!appState.overlayUTM) return;
+      appState.overlayRotationDeg = Number(((appState.overlayRotationDeg || 0) + deltaDeg).toFixed(1));
+      document.getElementById('rot-deg-label').innerText = `${appState.overlayRotationDeg}°`;
+      renderOverlayOnMap(false);
+    }
+
+    function changeOverlayOpacity(val) {
+      appState.overlayOpacity = parseFloat(val);
+      document.getElementById('adj-opacity-val').innerText = `${Math.round(val * 100)}%`;
+      if (map.getLayer('pdf-overlay-layer')) {
+        map.setPaintProperty('pdf-overlay-layer', 'raster-opacity', appState.overlayOpacity);
+      }
+    }
+
+    function lockAndCloseAdjuster() {
+      document.getElementById('adjuster-panel').style.display = 'none';
+    }
+
+    function removeOverlayMap() {
+      if (map.getLayer('pdf-overlay-layer')) map.removeLayer('pdf-overlay-layer');
+      if (map.getSource('pdf-overlay')) map.removeSource('pdf-overlay');
+      appState.overlayUTM = null;
+      appState.overlayImageUrl = null;
+      appState.overlayRotationDeg = 0;
+      document.getElementById('adjuster-panel').style.display = 'none';
+      openSheet('maps');
+    }
+
+    async function requestWakeLock() {
+      try {
+        if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen');
+      } catch (err) {}
+    }
+
+    function toggleRecordTrack() {
+      if (!appState.isRecording) {
+        appState.isRecording = true;
+        localStorage.setItem('phanna_is_recording', 'true');
+        appState.currentTrack = [[currentPos.lat, currentPos.lng, Date.now()]];
+        localStorage.setItem('phanna_active_track', JSON.stringify(appState.currentTrack));
+        document.getElementById('track-live-indicator').style.display = 'inline';
+        requestWakeLock();
+      } else {
+        appState.isRecording = false;
+        localStorage.setItem('phanna_is_recording', 'false');
+        document.getElementById('track-live-indicator').style.display = 'none';
+        if (wakeLock) { wakeLock.release(); wakeLock = null; }
+
+        const name = prompt("ដាក់ឈ្មោះផ្លូវល្បាតនេះ:", `ល្បាតថ្ងៃទី ${new Date().toLocaleDateString('km-KH')}`);
+        if (name && appState.currentTrack.length > 0) {
+          appState.tracks.push({
+            name,
+            date: new Date().toLocaleDateString('km-KH'),
+            points: appState.currentTrack
+          });
+          saveData();
+        }
+        appState.currentTrack = [];
+        localStorage.removeItem('phanna_active_track');
+        renderSavedData();
+      }
+      openSheet('tracks');
+    }
+
+    function zoomToTrack(idx) {
+      const t = appState.tracks[idx];
+      if (!t || !t.points.length) return;
+      const bounds = new maplibregl.LngLatBounds();
+      t.points.forEach(p => bounds.extend([p[1], p[0]]));
+      map.fitBounds(bounds, { padding: 40 });
+      closeSheet();
+    }
+
+    function goToUTM() {
+      const e = document.getElementById('search-e').value;
+      const n = document.getElementById('search-n').value;
+      if (!e || !n) return alert("សូមបញ្ចូលលេខ E និង N ឱ្យបានត្រឹមត្រូវ!");
+      const { lat, lng } = fromUTM48N(e, n);
+      map.flyTo({ center: [lng, lat], zoom: 18 });
+      new maplibregl.Marker({ color: '#ef4444' })
+        .setLngLat([lng, lat])
+        .setPopup(new maplibregl.Popup().setHTML(`<b>គោលដៅ:</b><br>E: ${e} | N: ${n}`))
+        .addTo(map)
+        .togglePopup();
+      closeSheet();
+    }
+
+    function changeCoordMode(mode) {
+      appState.coordMode = mode;
+      localStorage.setItem('coordMode', mode);
+      const c = map.getCenter();
+      updateHUD(c.lat, c.lng, currentPos.acc, currentPos.alt);
+    }
+
+    function exportCSV() {
+      let csv = "Name,UTM_Easting,UTM_Northing,Latitude,Longitude,Time\n";
+      appState.pois.forEach(p => {
+        csv += `"${p.name}",${p.utmE},${p.utmN},${p.lat},${p.lng},"${p.time}"\n`;
+      });
+      downloadFile(csv, "Phanna_Maps_Points_UTM48N.csv", "text/csv");
+    }
+
+    function exportGeoJSON() {
+      const features = [
+        ...appState.pois.map(p => ({
+          type: "Feature",
+          properties: { name: p.name, utmE: p.utmE, utmN: p.utmN, time: p.time },
+          geometry: { type: "Point", coordinates: [p.lng, p.lat] }
+        })),
+        ...appState.tracks.map(t => ({
+          type: "Feature",
+          properties: { name: t.name, date: t.date },
+          geometry: { type: "LineString", coordinates: smoothCoordinates(t.points) }
+        }))
+      ];
+      downloadFile(JSON.stringify({ type: "FeatureCollection", features }, null, 2), "Phanna_Maps_Data.geojson", "application/json");
+    }
+
+    function downloadFile(content, filename, type) {
+      const blob = new Blob([content], { type });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      a.click();
+    }
+
+    function deletePOI(idx) {
+      appState.pois.splice(idx, 1);
+      saveData();
+      renderSavedData();
+      openSheet('pois');
+    }
+
+    function deleteTrack(idx) {
+      appState.tracks.splice(idx, 1);
+      saveData();
+      renderSavedData();
+      openSheet('tracks');
+    }
+
+    function saveData() {
+      localStorage.setItem('phanna_maps_pois', JSON.stringify(appState.pois));
+      localStorage.setItem('phanna_maps_tracks', JSON.stringify(appState.tracks));
+    }
+
+    function renderSavedData() {
+      poiMarkers.forEach(m => m.remove());
+      poiMarkers = [];
+
+      appState.pois.forEach(p => {
+        const marker = new maplibregl.Marker({ color: '#10b981' })
+          .setLngLat([p.lng, p.lat])
+          .setPopup(new maplibregl.Popup().setHTML(`<b>${p.name}</b><br>E: ${p.utmE} | N: ${p.utmN}`))
+          .addTo(map);
+        poiMarkers.push(marker);
+      });
+
+      if (map.getSource('saved-tracks')) {
+        const trackFeatures = appState.tracks.map(t => ({
+          type: 'Feature',
+          properties: { name: t.name },
+          geometry: { type: 'LineString', coordinates: smoothCoordinates(t.points) }
+        }));
+        map.getSource('saved-tracks').setData({ type: 'FeatureCollection', features: trackFeatures });
+      }
+    }
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
+
+    lucide.createIcons();
+    updateHUD(currentPos.lat, currentPos.lng);
+  </script>
+</body>
+</html>
