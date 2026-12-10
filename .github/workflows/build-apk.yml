@@ -24,10 +24,17 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Install Capacitor & Prepare Web Files
+      - name: Prepare Web Assets
         run: |
-          npm install
-          npm run build
+          mkdir -p www
+          cp index.html www/
+          [ -f sw.js ] && cp sw.js www/ || true
+          [ -f manifest.json ] && cp manifest.json www/ || true
+          [ -f icon.svg ] && cp icon.svg www/ || true
+
+      - name: Install Capacitor & Add Android
+        run: |
+          npm install @capacitor/core@6.1.2 @capacitor/cli@6.1.2 @capacitor/android@6.1.2
           npx cap add android
 
       - name: Configure Android Permissions (GPS & Storage)
@@ -40,7 +47,7 @@ jobs:
           npx cap sync android
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug
+          ./gradlew assembleDebug --no-daemon
 
       - name: Upload PhannaMaps.apk
         uses: actions/upload-artifact@v4
