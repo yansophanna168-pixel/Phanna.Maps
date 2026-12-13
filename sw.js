@@ -1,10 +1,10 @@
-const CACHE_NAME = 'phanna-maps-v29';
+const CACHE_NAME = 'phanna-maps-v30';
 
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
   './manifest.json',
-  './772FE556-F338-4568-AFC5-510BAA1D0B2C.png',
+  './logo.png',
   'https://fonts.googleapis.com/css2?family=Battambang:wght@400;700&family=Montserrat:ital,wght@0,800;1,900&family=Moul&family=Orbitron:wght@800;900&display=swap',
   'https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.css',
   'https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.js',
