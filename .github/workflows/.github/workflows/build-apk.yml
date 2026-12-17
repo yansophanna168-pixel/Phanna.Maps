@@ -2,7 +2,9 @@ name: Build Android APK
 
 on:
   push:
-    branches: [ main ]
+    branches:
+      - main
+      - master
   workflow_dispatch:
 
 jobs:
@@ -10,33 +12,37 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout repository
+      - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Set up Node.js
+      - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: '20'
 
-      - name: Set up Java JDK 17
+      - name: Setup Java JDK 17
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Install Capacitor & Prepare Web Files
+      - name: Install Dependencies
+        run: npm install
+
+      - name: Prepare Web Assets (www)
         run: |
-          npm install
           mkdir -p www
-          cp index.html manifest.json sw.js logo.png www/ 2>/dev/null || true
+          cp index.html manifest.json sw.js logo_splash.png khqr.png www/ 2>/dev/null || true
 
-      - name: Add Android Platform & Permissions
+      - name: Setup Capacitor Android
         run: |
-          npx cap add android
-          sed -i 's/<\/manifest>/    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" \/>\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" \/>\n    <uses-permission android:name="android.permission.INTERNET" \/>\n<\/manifest>/' android/app/src/main/AndroidManifest.xml
-
-      - name: Sync Capacitor
-        run: npx cap sync android
+          if [ ! -f capacitor.config.json ]; then
+            npx cap init "Phanna Maps" "com.yansophanna.phannamaps" --web-dir www
+          fi
+          if [ ! -d android ]; then
+            npx cap add android
+          fi
+          npx cap sync android
 
       - name: Build Debug APK
         run: |
@@ -44,7 +50,7 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug
 
-      - name: Upload Phanna Maps APK
+      - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: Phanna-Maps-APK
