@@ -1,23 +1,22 @@
 {
-  "id": "phanna-maps-offline-gps",
   "name": "Phanna Maps - Offline GPS",
   "short_name": "Phanna Maps",
-  "description": "កម្មវិធីផែនទី Offline GPS គណនាទំហំដី UTM Zone 48N និងបញ្ចូលផែនទី GeoPDF",
+  "description": "កម្មវិធីផែនទី Offline GPS, និយាមកា UTM Zone 48N, វាស់ទំហំដី និង GeoPDF",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#090d16",
-  "theme_color": "#14161a",
+  "theme_color": "#047857",
   "icons": [
     {
-      "src": "./logo.png",
+      "src": "./logo_splash.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "./logo.png",
+      "src": "./logo_splash.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"
