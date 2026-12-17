@@ -1,10 +1,22 @@
 {
   "name": "phanna-maps",
-  "version": "1.0.37",
-  "description": "Phanna Maps - Offline GPS & Field Mapping",
+  "version": "1.0.0",
+  "description": "Phanna Maps - Offline GPS, UTM Zone 48N, Land Area Measurement & GeoPDF",
+  "main": "index.html",
   "scripts": {
-    "build": "mkdir -p www && cp index.html manifest.json sw.js logo.png www/ 2>/dev/null || true"
+    "start": "npx serve .",
+    "build": "echo 'Ready for APK build'",
+    "sync": "npx cap sync android"
   },
+  "keywords": [
+    "phanna-maps",
+    "offline-gps",
+    "utm-48n",
+    "geopdf",
+    "pwa"
+  ],
+  "author": "Yan Sophanna",
+  "license": "MIT",
   "dependencies": {
     "@capacitor/android": "^6.0.0",
     "@capacitor/core": "^6.0.0"
