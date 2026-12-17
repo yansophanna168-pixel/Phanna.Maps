@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="km">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>PhannaMaps</title>
+
+  <!-- Leaflet CSS & JS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <!-- Proj4js សម្រាប់បម្លែង Lat/Lon ទៅ UTM Zone 48N -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.9.0/proj4.js"></script>
+
+  <!-- PDF.js សម្រាប់អានឯកសារ PDF -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script>
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  </script>
+
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    html, body, #map { width: 100%; height: 100%; background: #1a241d; overflow: hidden; }
+
+    /* Top Status Card */
+    .top-panel {
+      position: absolute;
+      top: 14px;
+      left: 12px;
+      right: 72px;
+      z-index: 1000;
+      background: rgba(20, 26, 22, 0.86);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 18px;
+      padding: 10px 14px;
+      color: #fff;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+    }
+
+    .top-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 6px;
+    }
+
+    /* Compass Circle with Red/White Needle */
+    .compass-circle {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      border: 2.5px solid #f2b705;
+      background: #0d1626;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      position: relative;
+      cursor: pointer;
+    }
+
+    #compass-needle {
+      width: 24px;
+      height: 24px;
+      transition: transform 0.15s linear;
+      display: block;
+    }
+
+    .brand {
+      font-size: 19px;
+      font-weight: 800;
+      letter-spacing: 0.2px;
+      flex: 1;
+    }
+    .brand span { color: #ff4545; }
+
+    .heading-badge {
+      background: rgba(16, 185, 129, 0.2);
+      color: #34d399;
+      border: 1px solid rgba(52, 211, 153, 0.35);
+      border-radius: 12px;
+      padding: 3px 9px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .gps-badge {
+      font-size: 11px;
+      text-align: center;
+      line-height: 1.2;
+      color: #a7f3d0;
+    }
+
+    .utm-label { font-size: 11px; color: #b5c0b9; margin-bottom: 2px; }
+    .utm-coords { font-size: 15px; font-weight: 800; letter-spacing: 0.4px; margin-bottom: 3px; }
+    .utm-meta { display: flex; justify-content: space-between; font-size: 11.5px; color: #d1d5db; }
+
+    /* Right Floating Action Buttons */
+    .right-controls {
+      position: absolute;
+      top: 14px;
+      right: 12px;
+      z-index: 1000;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .icon-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      background: rgba(24, 30, 26, 0.88);
+      color: #22c55e;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+      -webkit-tap-highlight-color: transparent;
+    }
+    .icon-btn:active { transform: scale(0.92); }
+    .icon-btn.active { border-color: #22c55e; background: rgba(34, 197, 94, 0.18); }
+
+    .compass-btn-text {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      line-height: 1;
+      font-size: 11px;
+      font-weight: 800;
+      color: #f87171;
+    }
+
+    /* Center Crosshair */
+    .crosshair {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 900;
+      pointer-events: none;
+      width: 34px;
+      height: 34px;
+    }
+
+    /* User Location Marker with Blue Direction Cone */
+    .user-marker-wrap {
+      position: relative;
+      width: 40px;
+      height: 40px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .user-heading-cone {
+      position: absolute;
+      width: 34px;
+      height: 34px;
+      top: 3px;
+      left: 3px;
+      transition: transform 0.15s linear;
+    }
+
+    /* Bottom Dock Bar */
+    .bottom-dock {
+      position: absolute;
+      bottom: 24px;
+      left: 20px;
+      right: 20px;
+      z-index: 1000;
+      background: rgba(255, 255, 255, 0.96);
+      border-radius: 36px;
+      padding: 8px 16px;
+      display: flex;
+      justify-content: space-around;
+      align-items: center;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+    }
+
+    .dock-btn {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      border: none;
+      background: #1f2421;
+      color: #22c55e;
+      font-size: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    .dock-btn:active { transform: scale(0.92); }
+  </style>
+</head>
+<body>
+
+  <div id="map"></div>
+
+  <!-- Center Crosshair -->
+  <svg class="crosshair" viewBox="0 0 36 36" fill="none">
+    <circle cx="18" cy="18" r="9" stroke="#fff" stroke-width="2.2" />
+    <circle cx="18" cy="18" r="2.2" fill="#fff" />
+    <line x1="18" y1="2" x2="18" y2="9" stroke="#fff" stroke-width="2.2" />
+    <line x1="18" y1="27" x2="18" y2="34" stroke="#fff" stroke-width="2.2" />
+    <line x1="2" y1="18" x2="9" y2="18" stroke="#fff" stroke-width="2.2" />
+    <line x1="27" y1="18" x2="34" y2="18" stroke="#fff" stroke-width="2.2" />
+  </svg>
+
+  <!-- Top Info Panel -->
+  <div class="top-panel">
+    <div class="top-row">
+      <div class="compass-circle" onclick="enableCompass()" title="ចុចដើម្បីបើកត្រីវិស័យ">
+        <svg id="compass-needle" viewBox="0 0 24 24">
+          <polygon points="12,2 16,12 12,10 8,12" fill="#ff3b30" />
+          <polygon points="12,22 16,12 12,14 8,12" fill="#ffffff" />
+        </svg>
+      </div>
+      <div class="brand">Phanna<span>Maps</span></div>
+      <div id="heading-display" class="heading-badge">0° N</div>
+      <div class="gps-badge" id="gps-status">GPS ល្អ<br>Active</div>
+    </div>
+    <div class="utm-label">ប្រព័ន្ធនិយាមកា UTM ZONE 48N (WGS84)</div>
+    <div class="utm-coords" id="utm-display">E: 550157 | N: 1520986</div>
+    <div class="utm-meta">
+      <span id="acc-display">លម្អៀង (Accuracy): -- m</span>
+      <span id="ele-display">កម្ពស់ (Elevation): -- m</span>
+    </div>
+  </div>
+
+  <!-- Hidden File Input for PDF -->
+  <input type="file" id="pdf-upload" accept="application/pdf, .pdf" style="display: none;" onchange="handlePDFUpload(event)" />
+
+  <!-- Right Controls -->
+  <div class="right-controls">
+    <button class="icon-btn" onclick="alert('ការកំណត់ PhannaMaps')" title="Settings">⚙️</button>
+    <button class="icon-btn" onclick="document.getElementById('pdf-upload').click()" title="បញ្ចូលផែនទី PDF">☁️</button>
+    <button class="icon-btn" onclick="searchCoords()" title="ស្វែងរកនិយាមកា">🔍</button>
+    <button class="icon-btn active" id="btn-compass" onclick="enableCompass()" title="បើក/បង្វិលត្រីវិស័យ">
+      <div class="compass-btn-text"><span>N</span><span>▲</span></div>
+    </button>
+    <button class="icon-btn" onclick="toggleBaseMap()" title="ប្តូរស្រទាប់ផែនទី">🗺️</button>
+    <button class="icon-btn" onclick="centerOnUser()" title="ទៅទីតាំងខ្ញុំ">🎯</button>
+  </div>
+
+  <!-- Bottom Dock -->
+  <div class="bottom-dock">
+    <button class="dock-btn" onclick="alert('មុខងារថតផ្លូវ (Track)')" title="Track">〰️</button>
+    <button class="dock-btn" onclick="alert('មុខងារវាស់ចម្ងាយ / ផ្ទៃដី')" title="Measure">📐</button>
+    <button class="dock-btn" onclick="dropPin()" title="បោះបង្គោល/Pin">📍</button>
+    <button class="dock-btn" onclick="document.getElementById('pdf-upload').click()" title="បញ្ចូល PDF">📑</button>
+  </div>
+
+  <script>
+    // ១. កំណត់ Proj4 សម្រាប់ UTM Zone 48N (WGS84)
+    const utm48N = "+proj=utm +zone=48 +datum=WGS84 +units=m +no_defs";
+    const wgs84 = "EPSG:4326";
+
+    // ២. បង្កើតផែនទី Leaflet (ចាប់ផ្តើមនៅតំបន់ព្រះវិហារ)
+    const map = L.map('map', { zoomControl: false, attributionControl: false }).setView([13.756, 105.463], 15);
+
+    const satelliteLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+      maxZoom: 20
+    }).addTo(map);
+
+    const streetLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19
+    });
+
+    let usingSatellite = true;
+    let pdfOverlay = null;
+    let userMarker = null;
+    let userLatLng = null;
+    let isCompassActive = false;
+
+    function toggleBaseMap() {
+      if (usingSatellite) {
+        map.removeLayer(satelliteLayer);
+        streetLayer.addTo(map);
+      } else {
+        map.removeLayer(streetLayer);
+        satelliteLayer.addTo(map);
+      }
+      usingSatellite = !usingSatellite;
+    }
+
+    // ៣. បង្កើត Marker ទីតាំងអ្នកប្រើប្រាស់ + ព្រួញពណ៌ខៀវ
+    const userIcon = L.divIcon({
+      className: '',
+      html: `
+        <div class="user-marker-wrap">
+          <svg id="user-heading-arrow" class="user-heading-cone" viewBox="0 0 36 36">
+            <path d="M18 2 L30 22 A13 13 0 1 1 6 22 Z" fill="rgba(59, 130, 246, 0.35)" stroke="#ffffff" stroke-width="2"/>
+            <circle cx="18" cy="20" r="6" fill="#2563eb" stroke="#ffffff" stroke-width="2"/>
+          </svg>
+        </div>
+      `,
+      iconSize: [40, 40],
+      iconAnchor: [20, 20]
+    });
+
+    // ៤. តាមដាន GPS (Geolocation)
+    function updateUTMDisplay(lat, lng) {
+      const [easting, northing] = proj4(wgs84, utm48N, [lng, lat]);
+      document.getElementById('utm-display').innerText = `E: ${Math.round(easting)} | N: ${Math.round(northing)}`;
+    }
+
+    map.on('move', () => {
+      const center = map.getCenter();
+      updateUTMDisplay(center.lat, center.lng);
+    });
+
+    if (navigator.geolocation) {
+      navigator.geolocation.watchPosition(
+        (pos) => {
+          const { latitude, longitude, accuracy, altitude } = pos.coords;
+          userLatLng = [latitude, longitude];
+
+          if (!userMarker) {
+            userMarker = L.marker(userLatLng, { icon: userIcon }).addTo(map);
+            map.setView(userLatLng, 16);
+          } else {
+            userMarker.setLatLng(userLatLng);
+          }
+
+          document.getElementById('acc-display').innerText = `លម្អៀង (Accuracy): ±${Math.round(accuracy)} m`;
+          document.getElementById('ele-display').innerText = `កម្ពស់ (Elevation): ${altitude ? Math.round(altitude) : '--'} m`;
+          document.getElementById('gps-status').innerHTML = accuracy <= 15 ? 'GPS ល្អ<br>Active' : 'GPS ខ្សោយ<br>Weak';
+        },
+        (err) => {
+          document.getElementById('gps-status').innerHTML = 'GPS បិទ<br>Error';
+          console.error('GPS Error:', err);
+        },
+        { enableHighAccuracy: true, maximumAge: 2000, timeout: 10000 }
+      );
+    }
+
+    function centerOnUser() {
+      if (userLatLng) {
+        map.setView(userLatLng, 17, { animate: true });
+      } else {
+        alert('កំពុងរកសញ្ញា GPS...');
+      }
+    }
+
+    function dropPin() {
+      const c = map.getCenter();
+      const [e, n] = proj4(wgs84, utm48N, [c.lng, c.lat]);
+      L.marker(c).addTo(map).bindPopup(`<b>Pin ថ្មី</b><br>E: ${Math.round(e)}<br>N: ${Math.round(n)}`).openPopup();
+    }
+
+    function searchCoords() {
+      const input = prompt('បញ្ចូល UTM E, N (ឧទាហរណ៍: 550157, 1520986)');
+      if (!input) return;
+      const parts = input.split(',').map(Number);
+      if (parts.length === 2 && !isNaN(parts[0]) && !isNaN(parts[1])) {
+        const [lon, lat] = proj4(utm48N, wgs84, [parts[0], parts[1]]);
+        map.setView([lat, lon], 17);
+        L.marker([lat, lon]).addTo(map).bindPopup(`E: ${parts[0]} | N: ${parts[1]}`).openPopup();
+      } else {
+        alert('ទម្រង់មិនត្រឹមត្រូវ! សូមវាយជាលេខ E, N');
+      }
+    }
+
+    // ៥. មុខងារបើកត្រីវិស័យ (ដំណើរការលើ iOS & Android)
+    async function enableCompass() {
+      if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+        try {
+          const response = await DeviceOrientationEvent.requestPermission();
+          if (response === 'granted') {
+            startOrientationListener();
+          } else {
+            alert('សូមចូល Settings > Safari > Motion & Orientation Access រួចបើក ON!');
+          }
+        } catch (err) {
+          console.error('Compass Permission Error:', err);
+          alert('មិនអាចបើកត្រីវិស័យបានទេ សូមពិនិត្យ Settings iPhone!');
+        }
+      } else {
+        startOrientationListener();
+      }
+    }
+
+    function startOrientationListener() {
+      if (isCompassActive) return;
+      isCompassActive = true;
+      document.getElementById('btn-compass').classList.add('active');
+
+      window.addEventListener('deviceorientation', (event) => {
+        let heading = 0;
+        if (event.webkitCompassHeading !== undefined) {
+          heading = event.webkitCompassHeading;
+        } else if (event.alpha !== null) {
+          heading = 360 - event.alpha;
+        }
+        heading = Math.round(heading);
+
+        const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+        const dirText = dirs[Math.round(heading / 45) % 8];
+
+        document.getElementById('heading-display').innerText = `${heading}° ${dirText}`;
+
+        const needle = document.getElementById('compass-needle');
+        if (needle) needle.style.transform = `rotate(${-heading}deg)`;
+
+        const userArrow = document.getElementById('user-heading-arrow');
+        if (userArrow) userArrow.style.transform = `rotate(${heading}deg)`;
+      }, true);
+    }
+
+    // ៦. មុខងារបញ្ចូលផែនទី PDF (iPhone Safe)
+    async function handlePDFUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      try {
+        const arrayBuffer = await file.arrayBuffer();
+        const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+        const page = await pdf.getPage(1);
+
+        // កាត់ scale ត្រឹម 1.5 ការពារកុំឱ្យគាំង RAM លើ iPhone
+        const viewport = page.getViewport({ scale: 1.5 });
+        const canvas = document.createElement('canvas');
+        canvas.width = viewport.width;
+        canvas.height = viewport.height;
+        const ctx = canvas.getContext('2d');
+
+        await page.render({ canvasContext: ctx, viewport: viewport }).promise;
+        const imgUrl = canvas.toDataURL('image/jpeg', 0.8);
+
+        // បង្ហាញ PDF លើតំបន់អេក្រង់បច្ចុប្បន្នរបស់ផែនទី (Bounds)
+        const bounds = map.getBounds();
+        if (pdfOverlay) map.removeLayer(pdfOverlay);
+        pdfOverlay = L.imageOverlay(imgUrl, bounds, { opacity: 0.8 }).addTo(map);
+
+        alert('បញ្ចូលផែនទី PDF បានជោគជ័យ!');
+      } catch (err) {
+        console.error('PDF Upload Error:', err);
+        alert('មិនអាចអាន PDF បានទេ! សូមពិនិត្យទំហំ File ឬទម្រង់ឯកសារ។');
+      } finally {
+        event.target.value = '';
+      }
+    }
+  </script>
+</body>
+</html>
