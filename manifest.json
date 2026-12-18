@@ -1,0 +1,22 @@
+{
+  "name": "Phanna Maps",
+  "short_name": "PhannaMaps",
+  "description": "Offline GPS & UTM Zone 48N Field Mapping App",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#090d16",
+  "theme_color": "#047857",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "./logo_splash.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "./logo_splash.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
