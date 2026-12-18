@@ -1,48 +1,47 @@
-name: Build Android APK
+name: Build Phanna Maps APK
 
 on:
-  push:
-    branches:
-      - main
-      - master
   workflow_dispatch:
+  push:
+    branches: [ main ]
 
 jobs:
   build:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout Repository
+      - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: 20
 
-      - name: Setup Java JDK 17
+      - name: Setup Java 17
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Install Dependencies
-        run: npm install
-
-      - name: Prepare Web Assets (www)
+      - name: Prepare www folder and install Capacitor
         run: |
           mkdir -p www
-          cp index.html manifest.json sw.js logo_splash.png khqr.png www/ 2>/dev/null || true
+          cp *.html *.png *.json *.js www/ 2>/dev/null || true
+          npm init -y
+          npm install @capacitor/core @capacitor/android @capacitor/cli
+          npx cap init "Phanna Maps" "com.phanna.maps" --web-dir www
+          npx cap add android
 
-      - name: Setup Capacitor Android
+      - name: Set App Icon from logo_splash.png
         run: |
-          if [ ! -f capacitor.config.json ]; then
-            npx cap init "Phanna Maps" "com.yansophanna.phannamaps" --web-dir www
+          if [ -f "logo_splash.png" ]; then
+            for dir in android/app/src/main/res/mipmap-*; do
+              cp logo_splash.png "$dir/ic_launcher.png"
+              cp logo_splash.png "$dir/ic_launcher_round.png"
+              cp logo_splash.png "$dir/ic_launcher_foreground.png"
+            done
           fi
-          if [ ! -d android ]; then
-            npx cap add android
-          fi
-          npx cap sync android
 
       - name: Build Debug APK
         run: |
@@ -50,8 +49,8 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug
 
-      - name: Upload APK Artifact
+      - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Phanna-Maps-APK
+          name: PhannaMaps-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
