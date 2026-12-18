@@ -35,8 +35,21 @@ jobs:
 
       - name: Add GPS & Internet Permissions to AndroidManifest.xml
         run: |
-          MANIFEST="android/app/src/main/AndroidManifest.xml"
-          sed -i 's|<application|<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />\n    <uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />\n    <uses-feature android:name="android.hardware.location.gps" />\n    <application|g' "$MANIFEST"
+          python3 -c '
+          path = "android/app/src/main/AndroidManifest.xml"
+          with open(path, "r") as f:
+              data = f.read()
+          perms = """    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+              <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+              <uses-permission android:name="android.permission.INTERNET" />
+              <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+              <uses-feature android:name="android.hardware.location.gps" android:required="false" />
+          """
+          if "ACCESS_FINE_LOCATION" not in data:
+              data = data.replace("<application", perms + "    <application", 1)
+          with open(path, "w") as f:
+              f.write(data)
+          '
 
       - name: Set App Icon from logo_splash.png
         run: |
