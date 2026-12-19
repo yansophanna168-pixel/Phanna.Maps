@@ -1,26 +1,18 @@
 {
-  "id": "https://yansophanna168.github.io/Phanna-maps/",
+  "id": "./",
   "name": "Phanna Maps - Offline GPS",
   "short_name": "Phanna Maps",
-  "description": "Offline GPS & UTM Zone 48N field mapping app with GeoPDF support, patrol tracking, and area measurement.",
+  "description": "កម្មវិធីផែនទី Offline GPS, UTM Zone 48N, GeoPDF, វាស់ទំហំដី និងចេញប្លង់ PDF/JPEG ផ្លូវការ។",
   "lang": "km",
   "dir": "ltr",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
-  "display_override": [
-    "window-controls-overlay",
-    "standalone"
-  ],
-  "orientation": "portrait-primary",
-  "background_color": "#090d16",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "portrait",
+  "background_color": "#ffffff",
   "theme_color": "#047857",
-  "categories": [
-    "navigation",
-    "utilities",
-    "productivity"
-  ],
-  "prefer_related_applications": false,
+  "categories": ["navigation", "utilities", "productivity"],
   "icons": [
     {
       "src": "./IMG_2282.png",
@@ -39,6 +31,12 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
+    },
+    {
+      "src": "./D48D1C52-06D0-4C50-8C63-97AF0001D6DB.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
     }
   ],
   "screenshots": [
@@ -50,19 +48,5 @@
       "label": "Phanna Maps Offline GPS"
     }
   ],
-  "shortcuts": [
-    {
-      "name": "Phanna Maps",
-      "short_name": "Maps",
-      "description": "បើកផែនទី Offline GPS",
-      "url": "./index.html",
-      "icons": [
-        {
-          "src": "./IMG_2282.png",
-          "sizes": "192x192",
-          "type": "image/png"
-        }
-      ]
-    }
-  ]
+  "prefer_related_applications": false
 }
