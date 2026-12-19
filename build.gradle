@@ -1,0 +1,25 @@
+  buildscript {
+
+    repositories {
+      // Check that you have the following line (if not, add it):
+      google()  // Google's Maven repository
+    }
+
+    dependencies {
+      // ...
+
+      // Add the following lines:
+      classpath 'com.google.gms:google-services:4.6.0'  // Google services Gradle plugin
+      implementation 'com.google.android.gms:18.11.1'
+    }
+  }
+
+  allprojects {
+    // ...
+
+    repositories {
+      // Check that you have the following line (if not, add it):
+      google()  // Google's Maven repository
+      // ...
+    }
+  }
