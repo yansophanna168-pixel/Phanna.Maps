@@ -1,3 +1,8 @@
+នេះជាកូដពេញលេញ index.html របស់ Phanna Maps ដែលខ្ញុំបានកែសម្រួល និងបន្ថែមមុខងារតាមសំណើរបស់បងរួចរាល់ ១០០%៖
+ * ដាក់ Logo ថ្មីរួចរាល់៖ ភ្ជាប់ទៅ ./IMG_2282.png (ហើយបើរកមិនឃើញ វានឹងលោតទៅប្រើ ./D48D1C52-06D0-4C50-8C63-97AF0001D6DB.png ដោយស្វ័យប្រវត្តិ)។
+ * បន្ថែមប៊ូតុង Skip / រំលង នៅផ្ទាំង Login៖ ដាក់ទាំងនៅជ្រុងខាងលើស្តាំ និងប៊ូតុងធំខាងក្រោម ដើម្បីឱ្យអ្នកប្រើអាចចុចរំលងចូលប្រើផែនទីបានភ្លាមៗដោយមិនបាច់ Login។
+ * ធ្វើឱ្យការ Login ដើរលឿនជាងមុន (Instant Login)៖ លែងរង់ចាំ Firestore ទាញទិន្នន័យមុននឹងបិទផ្ទាំង Login ទៀតហើយ។ គ្រាន់តែ Firebase Auth បញ្ជាក់ពាក្យសម្ងាត់ត្រូវ វានឹង បិទផ្ទាំង Login និងចូលផែនទីភ្លាមៗ ហើយទាញទិន្នន័យ Profile ពី Firestore នៅពីក្រោយខ្នង (Background) ជំនួសវិញ។
+បងគ្រាន់តែ Copy កូដទាំងអស់ខាងក្រោម យកទៅ Paste ជំនួស នៅក្នុង File index.html លើ GitHub រួចចុច Commit changes ជាការស្រេច!
 <!DOCTYPE html>
 <html lang="km">
 <head>
@@ -8,8 +13,8 @@
   <meta name="apple-mobile-web-app-title" content="Phanna Maps" />
   <meta name="application-name" content="Phanna Maps" />
   <link rel="manifest" href="./manifest.json" />
-  <link rel="apple-touch-icon" href="./logo_splash.png" />
-  <link rel="icon" type="image/png" href="./logo_splash.png" />
+  <link rel="apple-touch-icon" href="./IMG_2282.png" />
+  <link rel="icon" type="image/png" href="./IMG_2282.png" />
   <title>Phanna Maps - Offline GPS</title>
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -142,7 +147,7 @@
       height: 100%;
       background: linear-gradient(90deg, #10b981, #facc15, #f97316);
       border-radius: 99px;
-      animation: splashProgress 2.0s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+      animation: splashProgress 1.6s cubic-bezier(0.4, 0, 0.2, 1) forwards;
     }
 
     /* === ផ្ទាំង LOGIN / SIGN UP === */
@@ -168,6 +173,7 @@
       max-width: 420px;
       display: flex;
       align-items: center;
+      justify-content: space-between;
       margin-bottom: 10px;
     }
 
@@ -176,12 +182,29 @@
       border: none;
       color: #047857;
       font-size: 16px;
-      font-weight: 600;
+      font-weight: 700;
       display: inline-flex;
       align-items: center;
       gap: 4px;
       cursor: pointer;
       padding: 4px 0;
+    }
+
+    .auth-skip-top-btn {
+      background: #f1f5f9;
+      border: 1px solid #cbd5e1;
+      color: #0f172a;
+      font-size: 13.5px;
+      font-weight: 800;
+      padding: 6px 14px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background 0.15s ease, transform 0.12s ease;
+    }
+
+    .auth-skip-top-btn:active {
+      background: #e2e8f0;
+      transform: scale(0.95);
     }
 
     .auth-clean-container {
@@ -309,7 +332,7 @@
     .auth-divider-text {
       font-size: 13px;
       color: #6b7280;
-      margin: 26px 0 14px;
+      margin: 22px 0 12px;
       text-align: center;
       font-weight: 600;
     }
@@ -1194,8 +1217,8 @@
   <!-- 1. SPLASH SCREEN -->
   <div id="app-splash-screen">
     <div class="splash-logo-wrap">
-      <img id="splash-logo-img" src="./logo_splash.png" alt="Phanna Maps Logo"
-           onerror="this.style.display='none'; document.getElementById('splash-fallback-svg').style.display='flex';" />
+      <img id="splash-logo-img" src="./IMG_2282.png" alt="Phanna Maps Logo"
+           onerror="if(!this.dataset.tried){this.dataset.tried='1';this.src='./D48D1C52-06D0-4C50-8C63-97AF0001D6DB.png';}else{this.style.display='none'; document.getElementById('splash-fallback-svg').style.display='flex';}" />
       <div id="splash-fallback-svg" style="display:none; width:100%; height:100%; align-items:center; justify-content:center; background:#0f172a; border-radius:34px;">
         <svg width="115" height="115" viewBox="0 0 100 100">
           <circle cx="50" cy="50" r="44" fill="none" stroke="#10b981" stroke-width="5"/>
@@ -1215,15 +1238,19 @@
   <!-- 2. AUTH OVERLAY -->
   <div id="auth-overlay">
     <div class="auth-top-bar">
-      <button class="auth-back-link" onclick="document.getElementById('auth-overlay').classList.remove('open')">
+      <button class="auth-back-link" onclick="skipLogin()">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
         <span>Back</span>
+      </button>
+      <button class="auth-skip-top-btn" onclick="skipLogin()">
+        Skip / រំលង ›
       </button>
     </div>
 
     <div class="auth-clean-container">
       <div class="auth-app-icon">
-        <img src="./logo_splash.png" alt="Phanna Maps" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" />
+        <img src="./IMG_2282.png" alt="Phanna Maps"
+             onerror="if(!this.dataset.tried){this.dataset.tried='1';this.src='./D48D1C52-06D0-4C50-8C63-97AF0001D6DB.png';}else{this.style.display='none'; this.nextElementSibling.style.display='flex';}" />
         <div style="display:none; width:100%; height:100%; align-items:center; justify-content:center; background:#0f172a;">
           <svg width="60" height="60" viewBox="0 0 100 100">
             <circle cx="50" cy="50" r="44" fill="none" stroke="#10b981" stroke-width="5"/>
@@ -1285,6 +1312,11 @@
       </div>
 
       <div class="auth-divider-text">or continue with</div>
+
+      <button class="auth-outline-pill" onclick="skipLogin()">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/></svg>
+        <span>Skip / រំលងចូលប្រើផែនទីសិន</span>
+      </button>
 
       <a class="auth-outline-pill" href="https://t.me/Yansophanna" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="#0088cc"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm4.64 6.8c-.15 1.58-.8 5.42-1.13 7.19-.14.75-.42 1-.68 1.03-.58.05-1.02-.38-1.58-.75-.88-.58-1.38-.94-2.23-1.5-.99-.65-.35-1.01.22-1.59.15-.15 2.71-2.48 2.76-2.69a.2.2 0 00-.05-.18c-.06-.05-.14-.03-.21-.02-.09.02-1.49.95-4.22 2.79-.4.27-.76.41-1.08.4-.36-.01-1.04-.2-1.55-.37-.63-.2-1.12-.31-1.08-.66.02-.18.27-.36.74-.55 2.92-1.27 4.86-2.11 5.83-2.51 2.78-1.16 3.35-1.36 3.73-1.36.08 0 .27.02.39.12.1.08.13.19.14.27-.01.06.01.24 0 .38z"/></svg>
@@ -1478,6 +1510,11 @@
       return clean;
     }
 
+    function skipLogin() {
+      triggerTapVibration();
+      document.getElementById('auth-overlay').classList.remove('open');
+    }
+
     function openAuthOverlay(tab = 'login') {
       switchAuthTab(tab);
       document.getElementById('auth-overlay').classList.add('open');
@@ -1509,13 +1546,11 @@
         if (password.length < 6) {
           return alert("សូមបង្កើតពាក្យសម្ងាត់យ៉ាងតិច 6 តួអក្សរ!");
         }
-        btn.innerText = "⏳ កំពុងផ្ញើការបញ្ជាក់ទៅអ៊ីម៉ែល...";
+        btn.innerText = "⏳ កំពុងបង្កើតគណនី...";
         btn.disabled = true;
 
         try {
           const cred = await fbAuth.createUserWithEmailAndPassword(rawId.toLowerCase(), password);
-          await cred.user.sendEmailVerification();
-
           const userProfile = {
             id: cred.user.uid,
             name: name,
@@ -1524,11 +1559,14 @@
             role: 'user',
             createdAt: new Date().toISOString()
           };
-          try { await fbDb.collection('users').doc(cred.user.uid).set(userProfile); } catch (e) {}
-
           authState.user = userProfile;
           localStorage.setItem('phanna_current_user', JSON.stringify(userProfile));
           document.getElementById('auth-overlay').classList.remove('open');
+
+          // ដំណើរការនៅ Background ដើម្បីឱ្យចូល App លឿន
+          cred.user.sendEmailVerification().catch(() => {});
+          fbDb.collection('users').doc(cred.user.uid).set(userProfile).catch(() => {});
+
           alert(`✅ បានបង្កើតគណនីជោគជ័យ!\n\nសូមចូលទៅឆែកប្រអប់អ៊ីម៉ែល (${rawId}) ដើម្បីចុចបញ្ជាក់គណនី។`);
         } catch (err) {
           if (err.code === 'auth/email-already-in-use') {
@@ -1588,12 +1626,12 @@
           role: 'user',
           createdAt: new Date().toISOString()
         };
-        try { await fbDb.collection('users').doc(uid).set(userProfile); } catch (e) {}
-
         authState.user = userProfile;
         localStorage.setItem('phanna_current_user', JSON.stringify(userProfile));
         phoneConfirmationResult = null;
         document.getElementById('auth-overlay').classList.remove('open');
+
+        fbDb.collection('users').doc(uid).set(userProfile).catch(() => {});
         alert(`✅ បញ្ជាក់កូដ ៦ ខ្ទង់ជោគជ័យ! សូមស្វាគមន៍ ${name}`);
       } catch (err) {
         alert("កូដ ៦ ខ្ទង់មិនត្រឹមត្រូវ ឬផុតកំណត់ហើយ!");
@@ -1602,7 +1640,7 @@
       }
     }
 
-    // មុខងារចូលគណនី (Login) - មាន Loading និងការពារកុំឱ្យគាំង
+    // មុខងារចូលគណនី (Login) - ដើរលឿនភ្លាមៗ (Instant Login, Firestore sync នៅ Background)
     async function handleLoginSubmit() {
       const rawId = document.getElementById('login-identifier').value.trim();
       const password = document.getElementById('login-password').value;
@@ -1613,25 +1651,32 @@
       }
 
       const email = formatAuthIdentifier(rawId);
-      if (btn) { btn.innerText = "⏳ កំពុងចូលគណនី..."; btn.disabled = true; }
+      if (btn) { btn.innerText = "⏳ កំពុងចូល..."; btn.disabled = true; }
 
       try {
         const cred = await fbAuth.signInWithEmailAndPassword(email, password);
         const uid = cred.user.uid;
 
-        let userProfile = { id: uid, name: rawId, identifier: rawId, email: email };
-        try {
-          const doc = await fbDb.collection('users').doc(uid).get();
-          if (doc.exists) userProfile = doc.data();
-        } catch (dbErr) {
-          console.warn("Firestore read skipped:", dbErr.message);
-        }
-
-        authState.user = userProfile;
-        localStorage.setItem('phanna_current_user', JSON.stringify(userProfile));
-
+        // រក្សាទុក និងបិទផ្ទាំង Login ភ្លាមៗ (មិនរង់ចាំ Firestore)
+        const instantProfile = {
+          id: uid,
+          name: cred.user.displayName || rawId.split('@')[0],
+          identifier: rawId,
+          email: email
+        };
+        authState.user = instantProfile;
+        localStorage.setItem('phanna_current_user', JSON.stringify(instantProfile));
         document.getElementById('auth-overlay').classList.remove('open');
-        alert(`✅ ចូលគណនីជោគជ័យ! សូមស្វាគមន៍ ${userProfile.name}`);
+
+        // ទាញទិន្នន័យពេញពី Firestore នៅ Background ដោយមិនធ្វើឱ្យគាំងអេក្រង់
+        fbDb.collection('users').doc(uid).get().then((doc) => {
+          if (doc.exists) {
+            const fullProfile = doc.data();
+            authState.user = fullProfile;
+            localStorage.setItem('phanna_current_user', JSON.stringify(fullProfile));
+          }
+        }).catch(() => {});
+
       } catch (err) {
         if (err.code === 'auth/invalid-credential' || err.code === 'auth/wrong-password' || err.code === 'auth/user-not-found') {
           alert("Email/លេខទូរស័ព្ទ ឬ ពាក្យសម្ងាត់មិនត្រឹមត្រូវទេ!");
@@ -1669,10 +1714,10 @@
           if (!authState.user) {
             openAuthOverlay('login');
           }
-        }, 600);
+        }, 500);
       }
     }
-    setTimeout(hideSplashScreen, 2200);
+    setTimeout(hideSplashScreen, 1700);
 
     if (window.pdfjsLib) {
       pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
@@ -2591,10 +2636,17 @@
 
       try {
         const logoImg = new Image();
-        logoImg.src = './logo_splash.png';
+        logoImg.src = './IMG_2282.png';
         await new Promise((resolve) => {
           logoImg.onload = resolve;
-          logoImg.onerror = resolve;
+          logoImg.onerror = () => {
+            if (!logoImg.datasetTried) {
+              logoImg.datasetTried = true;
+              logoImg.src = './D48D1C52-06D0-4C50-8C63-97AF0001D6DB.png';
+            } else {
+              resolve();
+            }
+          };
           setTimeout(resolve, 600);
         });
         if (logoImg.complete && logoImg.naturalWidth > 0) {
@@ -4396,3 +4448,4 @@
   </script>
 </body>
 </html>
+
