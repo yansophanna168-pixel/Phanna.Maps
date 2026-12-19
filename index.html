@@ -172,7 +172,8 @@
       margin-bottom: 10px;
     }
 
-    .auth-back-link {
+    .auth-back-link,
+    .auth-skip-top-btn {
       background: transparent;
       border: none;
       color: #047857;
@@ -185,21 +186,9 @@
       padding: 4px 0;
     }
 
-    .auth-skip-top-btn {
-      background: #f1f5f9;
-      border: 1px solid #cbd5e1;
-      color: #0f172a;
-      font-size: 13.5px;
-      font-weight: 800;
-      padding: 6px 14px;
-      border-radius: 999px;
-      cursor: pointer;
-      transition: background 0.15s ease, transform 0.12s ease;
-    }
-
+    .auth-back-link:active,
     .auth-skip-top-btn:active {
-      background: #e2e8f0;
-      transform: scale(0.95);
+      opacity: 0.7;
     }
 
     .auth-clean-container {
@@ -1238,7 +1227,8 @@
         <span>Back</span>
       </button>
       <button class="auth-skip-top-btn" onclick="skipLogin()">
-        Skip / រំលង ›
+        <span>Skip</span>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
       </button>
     </div>
 
@@ -1313,9 +1303,9 @@
         <span>Skip / រំលងចូលប្រើផែនទីសិន</span>
       </button>
 
-      <a class="auth-outline-pill" href="https://t.me/Yansophanna" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">
+      <a class="auth-outline-pill" href="https://t.me/phannasupport" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="#0088cc"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm4.64 6.8c-.15 1.58-.8 5.42-1.13 7.19-.14.75-.42 1-.68 1.03-.58.05-1.02-.38-1.58-.75-.88-.58-1.38-.94-2.23-1.5-.99-.65-.35-1.01.22-1.59.15-.15 2.71-2.48 2.76-2.69a.2.2 0 00-.05-.18c-.06-.05-.14-.03-.21-.02-.09.02-1.49.95-4.22 2.79-.4.27-.76.41-1.08.4-.36-.01-1.04-.2-1.55-.37-.63-.2-1.12-.31-1.08-.66.02-.18.27-.36.74-.55 2.92-1.27 4.86-2.11 5.83-2.51 2.78-1.16 3.35-1.36 3.73-1.36.08 0 .27.02.39.12.1.08.13.19.14.27-.01.06.01.24 0 .38z"/></svg>
-        <span>ទាក់ទង Admin (@Yansophanna)</span>
+        <span>ទាក់ទង Admin (@phannasupport)</span>
       </a>
     </div>
   </div>
@@ -1676,7 +1666,7 @@
         if (err.code === 'auth/invalid-credential' || err.code === 'auth/wrong-password' || err.code === 'auth/user-not-found') {
           alert("Email/លេខទូរស័ព្ទ ឬ ពាក្យសម្ងាត់មិនត្រឹមត្រូវទេ!");
         } else if (err.code === 'auth/user-disabled') {
-          alert("គណនីនេះត្រូវបានបិទដោយ Admin! សូមទាក់ទង @Yansophanna ។");
+          alert("គណនីនេះត្រូវបានបិទដោយ Admin! សូមទាក់ទង @phannasupport ។");
         } else {
           alert("មានបញ្ហា៖ " + err.message);
         }
@@ -3871,10 +3861,10 @@
                 </button>
               </div>
 
-              <a href="https://t.me/Yansophanna" target="_blank" rel="noopener noreferrer" class="btn btn-telegram" style="margin:0;">
+              <a href="https://t.me/phannasupport" target="_blank" rel="noopener noreferrer" class="btn btn-telegram" style="margin:0;">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm4.64 6.8c-.15 1.58-.8 5.42-1.13 7.19-.14.75-.42 1-.68 1.03-.58.05-1.02-.38-1.58-.75-.88-.58-1.38-.94-2.23-1.5-.99-.65-.35-1.01.22-1.59.15-.15 2.71-2.48 2.76-2.69a.2.2 0 00-.05-.18c-.06-.05-.14-.03-.21-.02-.09.02-1.49.95-4.22 2.79-.4.27-.76.41-1.08.4-.36-.01-1.04-.2-1.55-.37-.63-.2-1.12-.31-1.08-.66.02-.18.27-.36.74-.55 2.92-1.27 4.86-2.11 5.83-2.51 2.78-1.16 3.35-1.36 3.73-1.36.08 0 .27.02.39.12.1.08.13.19.14.27-.01.06.01.24 0 .38z"/></svg>
                 <div class="btn-text-stack">
-                  <span>ទាក់ទង Admin (@Yansophanna)</span>
+                  <span>ទាក់ទង Admin (@phannasupport)</span>
                   <span class="bi-en">Open Telegram Chat</span>
                 </div>
               </a>
@@ -4443,4 +4433,3 @@
   </script>
 </body>
 </html>
-
