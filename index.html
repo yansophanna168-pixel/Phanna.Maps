@@ -3,6 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#047857" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Phanna Maps" />
@@ -63,7 +65,7 @@
       background: #18181b;
     }
 
-    /* === 1. SPLASH SCREEN ទំនើបដូចរូបទី ៤ (Minimalist White) === */
+    /* === 1. SPLASH SCREEN ទំនើប (Minimalist White) === */
     #app-splash-screen {
       position: fixed;
       inset: 0;
@@ -193,7 +195,7 @@
       box-shadow: 0 0 0 3px rgba(24, 119, 242, 0.18);
     }
 
-    /* === 3. ទំព័រ PROFILE ទំនើបដូចរូបទី ២ (WhatsApp Style) === */
+    /* === 3. ទំព័រ PROFILE ទំនើប (WhatsApp Style) === */
     #profile-overlay {
       position: fixed;
       inset: 0;
@@ -1369,7 +1371,7 @@
 </head>
 <body>
 
-  <!-- 1. SPLASH SCREEN (Minimalist White ដូចរូបទី ៤) -->
+  <!-- 1. SPLASH SCREEN -->
   <div id="app-splash-screen">
     <div class="splash-center-content">
       <div class="splash-logo-wrap">
@@ -1395,7 +1397,7 @@
     </div>
   </div>
 
-  <!-- ផ្ទាំង PROFILE ទំនើប (ដូចរូបទី ២) -->
+  <!-- ផ្ទាំង PROFILE ទំនើប -->
   <div id="profile-overlay">
     <div class="prof-top-bar">
       <button class="prof-back-btn" onclick="closeProfileOverlay()">
@@ -1483,7 +1485,7 @@
         </button>
       </div>
 
-      <!-- Register Form (OTP 6 ខ្ទង់ & Email Verification) -->
+      <!-- Register Form -->
       <div id="auth-form-register" style="width:100%; display:none;">
         <div class="auth-field">
           <label>ឈ្មោះពេញ (Full Name)</label>
@@ -1498,7 +1500,6 @@
           <input type="password" id="reg-password" placeholder="យ៉ាងតិច 6 តួអក្សរ..." />
         </div>
 
-        <!-- ប្រអប់សម្រាប់បញ្ចូលកូដ OTP 6 ខ្ទង់ទំនើបដូច Facebook -->
         <div class="auth-field" id="reg-otp-wrap" style="display:none;">
           <label style="color:#1877f2; text-align:center;">បញ្ចូលកូដសុវត្ថិភាព ៦ ខ្ទង់ (Enter 6-digit code)</label>
           <div class="fb-otp-container">
@@ -1512,7 +1513,6 @@
           <input type="hidden" id="reg-otp-code" />
         </div>
 
-        <!-- កន្លែងបង្ហាញ reCAPTCHA (សម្រាប់ Firebase Phone Auth) -->
         <div id="recaptcha-container" style="margin: 8px 0; display:flex; justify-content:center;"></div>
 
         <button class="auth-continue-btn" id="btn-reg-submit" onclick="handleRegisterSubmit()">
@@ -1681,7 +1681,7 @@
     const GREEN_BACK_ARROW_SVG = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#047857" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="20" y1="12" x2="5" y2="12"/><polyline points="11 6 5 12 11 18"/></svg>`;
     const CLOSE_X_BTN_HTML = `<button onclick="closeSheet()" class="btn-close-white" style="border-radius:10px; width:34px; height:34px; cursor:pointer; font-weight:900; display:flex; align-items:center; justify-content:center;" title="បិទ / Close"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0f172a" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>`;
 
-    // === ភ្ជាប់ទៅ Firebase Project: phanna-maps ===
+    // === ភ្ជាប់ទៅ Firebase Project: phanna-maps (Offline-Safe) ===
     const firebaseConfig = {
       apiKey: "AIzaSyDtGollM2rAoQwzQ3DqVMh4Bx6HhnX7I_Y",
       authDomain: "phanna-maps.firebaseapp.com",
@@ -1692,11 +1692,19 @@
       measurementId: "G-HVPDZMGT4R"
     };
 
-    if (!firebase.apps.length) {
-      firebase.initializeApp(firebaseConfig);
+    let fbAuth = null;
+    let fbDb = null;
+    try {
+      if (typeof firebase !== 'undefined') {
+        if (!firebase.apps.length) {
+          firebase.initializeApp(firebaseConfig);
+        }
+        fbAuth = firebase.auth();
+        fbDb = firebase.firestore();
+      }
+    } catch (e) {
+      console.warn('Firebase offline/unavailable:', e);
     }
-    const fbAuth = firebase.auth();
-    const fbDb = firebase.firestore();
 
     /* AUTH STATE */
     let authState = {
@@ -1736,7 +1744,7 @@
       document.getElementById('auth-form-register').style.display = (tab === 'register') ? 'block' : 'none';
     }
 
-    // === មុខងារ OTP 6 ខ្ទង់ដូច Facebook ===
+    // === មុខងារ OTP 6 ខ្ទង់ ===
     function syncOtpHiddenValue() {
       const boxes = document.querySelectorAll('.fb-otp-box');
       const code = Array.from(boxes).map(b => b.value).join('');
@@ -1772,7 +1780,7 @@
       if (boxes[nextIdx]) boxes[nextIdx].focus();
     }
 
-    // === មុខងារ PROFILE (ដាក់រូបថត & កែព័ត៌មាន) ===
+    // === មុខងារ PROFILE ===
     function getUserPhoto() {
       return localStorage.getItem('phanna_user_photo') || '';
     }
@@ -1833,8 +1841,9 @@
       renderProfileUI();
     }
 
-    // មុខងារបង្កើតគណនី (Sign Up - ទាមទារកូដ 6 ខ្ទង់ SMS OTP ឬ Email Verification)
+    // មុខងារបង្កើតគណនី
     async function handleRegisterSubmit() {
+      if (!fbAuth) return alert("សូមភ្ជាប់អ៊ីនធឺណិតដើម្បីបង្កើតគណនី ឬចុច Skip ដើម្បីប្រើ Offline!");
       const name = document.getElementById('reg-name').value.trim();
       const rawId = document.getElementById('reg-identifier').value.trim();
       const password = document.getElementById('reg-password').value;
@@ -1848,7 +1857,6 @@
 
       const isEmail = rawId.includes('@');
 
-      // === ករណីទី ១៖ បង្កើតគណនីតាមរយៈ អ៊ីម៉ែល (Email Verification) ===
       if (isEmail) {
         if (password.length < 6) {
           return alert("សូមបង្កើតពាក្យសម្ងាត់យ៉ាងតិច 6 តួអក្សរ!");
@@ -1871,7 +1879,7 @@
           document.getElementById('auth-overlay').classList.remove('open');
 
           cred.user.sendEmailVerification().catch(() => {});
-          fbDb.collection('users').doc(cred.user.uid).set(userProfile).catch(() => {});
+          if (fbDb) fbDb.collection('users').doc(cred.user.uid).set(userProfile).catch(() => {});
 
           alert(`✅ បានបង្កើតគណនីជោគជ័យ!\n\nសូមចូលទៅឆែកប្រអប់អ៊ីម៉ែល (${rawId}) ដើម្បីចុចបញ្ជាក់គណនី។`);
         } catch (err) {
@@ -1887,10 +1895,8 @@
         return;
       }
 
-      // === ករណីទី ២៖ បង្កើតគណនីតាមរយៈ លេខទូរស័ព្ទ (SMS OTP 6 ខ្ទង់) ===
       const phoneE164 = formatCambodiaPhone(rawId);
 
-      // ដំណាក់កាល A៖ ផ្ញើកូដ 6 ខ្ទង់ទៅទូរស័ព្ទ
       if (!phoneConfirmationResult) {
         btn.innerText = "⏳ កំពុងផ្ញើកូដ ៦ ខ្ទង់...";
         btn.disabled = true;
@@ -1916,7 +1922,6 @@
         return;
       }
 
-      // ដំណាក់កាល B៖ ផ្ទៀងផ្ទាត់កូដ 6 ខ្ទង់ដែលអ្នកប្រើវាយបញ្ចូល
       if (otpCode.length !== 6) {
         return alert("សូមបញ្ចូលកូដ ៦ ខ្ទង់ឱ្យបានគ្រប់!");
       }
@@ -1939,7 +1944,7 @@
         phoneConfirmationResult = null;
         document.getElementById('auth-overlay').classList.remove('open');
 
-        fbDb.collection('users').doc(uid).set(userProfile).catch(() => {});
+        if (fbDb) fbDb.collection('users').doc(uid).set(userProfile).catch(() => {});
         alert(`✅ បញ្ជាក់កូដ ៦ ខ្ទង់ជោគជ័យ! សូមស្វាគមន៍ ${name}`);
       } catch (err) {
         alert("កូដ ៦ ខ្ទង់មិនត្រឹមត្រូវ ឬផុតកំណត់ហើយ!");
@@ -1948,8 +1953,9 @@
       }
     }
 
-    // មុខងារចូលគណនី (Login)
+    // មុខងារចូលគណនី
     async function handleLoginSubmit() {
+      if (!fbAuth) return alert("សូមភ្ជាប់អ៊ីនធឺណិតដើម្បីចូលគណនី ឬចុច Skip ដើម្បីប្រើ Offline!");
       const rawId = document.getElementById('login-identifier').value.trim();
       const password = document.getElementById('login-password').value;
       const btn = document.getElementById('btn-login-submit');
@@ -1975,14 +1981,15 @@
         localStorage.setItem('phanna_current_user', JSON.stringify(instantProfile));
         document.getElementById('auth-overlay').classList.remove('open');
 
-        fbDb.collection('users').doc(uid).get().then((doc) => {
-          if (doc.exists) {
-            const fullProfile = doc.data();
-            authState.user = fullProfile;
-            localStorage.setItem('phanna_current_user', JSON.stringify(fullProfile));
-          }
-        }).catch(() => {});
-
+        if (fbDb) {
+          fbDb.collection('users').doc(uid).get().then((doc) => {
+            if (doc.exists) {
+              const fullProfile = doc.data();
+              authState.user = fullProfile;
+              localStorage.setItem('phanna_current_user', JSON.stringify(fullProfile));
+            }
+          }).catch(() => {});
+        }
       } catch (err) {
         if (err.code === 'auth/invalid-credential' || err.code === 'auth/wrong-password' || err.code === 'auth/user-not-found') {
           alert("Email/លេខទូរស័ព្ទ ឬ ពាក្យសម្ងាត់មិនត្រឹមត្រូវទេ!");
@@ -1996,9 +2003,8 @@
       }
     }
 
-    // មុខងារចាកចេញ (Logout)
     async function logoutAccount() {
-      try { await fbAuth.signOut(); } catch (e) {}
+      try { if (fbAuth) await fbAuth.signOut(); } catch (e) {}
       authState.user = null;
       localStorage.removeItem('phanna_current_user');
       closeSheet();
@@ -2094,7 +2100,6 @@
       if (appState.themeMode === 'night') isNight = true;
       else if (appState.themeMode === 'day') isNight = false;
       else isNight = (hour >= 18 || hour < 6);
-
       pillBar.classList.toggle('night-mode', isNight);
     }
 
@@ -4168,7 +4173,6 @@
                 <span style="font-size:10.5px; color:#64748b; font-weight:600;">Support Admin for a Coffee</span>
               </div>
 
-              <!-- ACLEDA Account Card -->
               <div style="background:#ffffff; border:1.5px solid #cbd5e1; border-radius:14px; padding:11px 13px; margin-bottom:8px; display:flex; align-items:center; justify-content:space-between; gap:8px; text-align:left;">
                 <div>
                   <div style="font-size:10.5px; font-weight:800; color:#1e3a8a;">ACLEDA Bank (អេស៊ីលីដា)</div>
@@ -4179,7 +4183,6 @@
                 </button>
               </div>
 
-              <!-- ABA Account Card -->
               <div style="background:#ffffff; border:1.5px solid #cbd5e1; border-radius:14px; padding:11px 13px; margin-bottom:12px; display:flex; align-items:center; justify-content:space-between; gap:8px; text-align:left;">
                 <div>
                   <div style="font-size:10.5px; font-weight:800; color:#005f86;">ABA Bank (អេប៊ីអេ)</div>
@@ -4497,33 +4500,35 @@
           const targetMaxPx = 2200;
           const scale = Math.min(2.6, Math.max(1.2, targetMaxPx / Math.max(baseVp.width, baseVp.height)));
           const viewport = page.getViewport({ scale });
-
           const canvas = document.createElement('canvas');
+          const ctx = canvas.getContext('2d');
           canvas.width = viewport.width; canvas.height = viewport.height;
-          await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
-          const imageUrl = canvas.toDataURL('image/jpeg', 0.86);
+          await page.render({ canvasContext: ctx, viewport }).promise;
+          const imgDataUrl = canvas.toDataURL('image/jpeg', 0.86);
 
-          let finalCorners;
+          let corners = null;
           if (geoResult && geoResult.cornersLngLat) {
-            finalCorners = geoResult.cornersLngLat;
+            corners = geoResult.cornersLngLat;
           } else {
             const c = map.getCenter();
-            finalCorners = [[c.lng - 0.05, c.lat + 0.05], [c.lng + 0.05, c.lat + 0.05], [c.lng + 0.05, c.lat - 0.05], [c.lng - 0.05, c.lat - 0.05]];
+            const halfW = 0.025;
+            const halfH = halfW * (viewport.height / viewport.width);
+            corners = [[c.lng - halfW, c.lat + halfH], [c.lng + halfW, c.lat + halfH], [c.lng + halfW, c.lat - halfH], [c.lng - halfW, c.lat - halfH]];
           }
 
           const newMapItem = {
             id: 'geopdf_' + Date.now(),
             name: file.name.replace(/\.pdf$/i, ''),
-            imageUrl,
+            imageUrl: imgDataUrl,
             imgWidth: Math.round(viewport.width),
             imgHeight: Math.round(viewport.height),
-            cornersLngLat: finalCorners,
-            baseCornersLngLat: JSON.parse(JSON.stringify(finalCorners)),
+            cornersLngLat: corners,
+            baseCornersLngLat: JSON.parse(JSON.stringify(corners)),
             offsetWE: 0,
             offsetNS: 0,
             rotationDeg: 0,
-            opacity: 0.88,
             visible: true,
+            opacity: 0.88,
             date: new Date().toLocaleDateString('km-KH')
           };
 
@@ -4531,37 +4536,48 @@
           await saveCustomMapToDB(newMapItem);
           syncAllCustomMapLayers(false);
           focusCustomMap(newMapItem.id);
-          if (loader) loader.style.display = 'none';
-          openSheet('maps');
         } catch (err) {
+          alert("មានបញ្ហាក្នុងការបើក PDF៖ " + err.message);
+        } finally {
           if (loader) loader.style.display = 'none';
-          alert("មិនអាចបើកឯកសារ PDF បានទេ៖ " + err.message);
         }
       }
     }
 
-    function syncAllCustomMapLayers(autoFit = false) {
-      appState.customMaps.forEach((m) => {
+    function syncAllCustomMapLayers(shouldFitLatest = false) {
+      const style = map.getStyle();
+      if (style && style.layers) {
+        style.layers.forEach(l => { if (l.id.startsWith('geopdf_layer_')) map.removeLayer(l.id); });
+      }
+      if (style && style.sources) {
+        Object.keys(style.sources).forEach(s => { if (s.startsWith('geopdf_src_')) map.removeSource(s); });
+      }
+
+      const beforeId = map.getLayer('saved-tracks-layer') ? 'saved-tracks-layer' : undefined;
+      [...appState.customMaps].reverse().forEach(m => {
+        if (!m.visible) return;
         const srcId = 'geopdf_src_' + m.id;
         const layerId = 'geopdf_layer_' + m.id;
-        if (m.visible) {
-          if (map.getSource(srcId)) {
-            map.getSource(srcId).setCoordinates(m.cornersLngLat);
-          } else {
-            map.addSource(srcId, { type: 'image', url: m.imageUrl, coordinates: m.cornersLngLat });
-            const beforeLayer = map.getLayer('saved-tracks-layer') ? 'saved-tracks-layer' : undefined;
-            map.addLayer({ id: layerId, type: 'raster', source: srcId, paint: { 'raster-opacity': m.opacity !== undefined ? m.opacity : 0.88 } }, beforeLayer);
-          }
-          if (map.getLayer(layerId)) map.setPaintProperty(layerId, 'raster-opacity', m.opacity !== undefined ? m.opacity : 0.88);
-        } else {
-          if (map.getLayer(layerId)) map.removeLayer(layerId);
-          if (map.getSource(srcId)) map.removeSource(srcId);
-        }
+        map.addSource(srcId, { type: 'image', url: m.imageUrl, coordinates: m.cornersLngLat });
+        map.addLayer({ id: layerId, type: 'raster', source: srcId, paint: { 'raster-opacity': m.opacity !== undefined ? m.opacity : 0.88 } }, beforeId);
       });
 
-      if (autoFit && appState.customMaps.length > 0 && appState.customMaps[0].visible) {
+      if (shouldFitLatest && appState.customMaps.length > 0) {
         focusCustomMap(appState.customMaps[0].id);
       }
+    }
+
+    function focusCustomMap(id) {
+      const m = appState.customMaps.find(x => x.id === id);
+      if (!m) return;
+      appState.followGPS = false;
+      appState.headingLock = false;
+      document.getElementById('btn-locate').classList.remove('primary-active');
+      document.getElementById('btn-heading-lock').classList.remove('heading-active');
+      const bounds = new maplibregl.LngLatBounds();
+      m.cornersLngLat.forEach(c => bounds.extend(c));
+      map.fitBounds(bounds, { padding: 40, bearing: 0, pitch: 0 });
+      closeSheet();
     }
 
     async function toggleCustomMapVisibility(id) {
@@ -4573,25 +4589,11 @@
       if (activeTab === 'maps') openSheet('maps');
     }
 
-    function focusCustomMap(id) {
-      const m = appState.customMaps.find(x => x.id === id);
-      if (!m) return;
-      if (!m.visible) { m.visible = true; saveCustomMapToDB(m); syncAllCustomMapLayers(false); }
-      appState.followGPS = false;
-      document.getElementById('btn-locate').classList.remove('primary-active');
-      const bounds = new maplibregl.LngLatBounds();
-      m.cornersLngLat.forEach(pt => bounds.extend(pt));
-      map.fitBounds(bounds, { padding: 40 });
-      closeSheet();
-    }
-
     async function removeCustomMapItem(id) {
-      const srcId = 'geopdf_src_' + id;
-      const layerId = 'geopdf_layer_' + id;
-      if (map.getLayer(layerId)) map.removeLayer(layerId);
-      if (map.getSource(srcId)) map.removeSource(srcId);
+      if (!confirm("តើអ្នកពិតជាចង់លុបផែនទីនេះចេញពីបញ្ជីមែនទេ?")) return;
       appState.customMaps = appState.customMaps.filter(x => x.id !== id);
       await deleteCustomMapFromDB(id);
+      syncAllCustomMapLayers(false);
       openSheet('maps');
     }
 
@@ -4613,19 +4615,12 @@
         if (wakeLock) { wakeLock.release(); wakeLock = null; }
         const cleanedPts = cleanRawTrackPoints(appState.currentTrack);
         if (cleanedPts.length >= 2) {
-          appState.tracks.push({
-            id: Date.now(),
-            name: `ផ្លូវល្បាតទី ${appState.tracks.length + 1}`,
-            date: new Date().toLocaleDateString('km-KH'),
-            points: cleanedPts
-          });
+          appState.tracks.push({ id: Date.now(), name: `ផ្លូវល្បាត ${new Date().toLocaleDateString('km-KH')}`, points: cleanedPts, date: new Date().toLocaleString('km-KH') });
           saveData();
         }
         appState.currentTrack = [];
         localStorage.removeItem('phanna_active_track');
-        if (map.getSource('active-track')) {
-          map.getSource('active-track').setData({ type: 'Feature', geometry: { type: 'LineString', coordinates: [] } });
-        }
+        if (map.getSource('active-track')) map.getSource('active-track').setData({ type: 'Feature', geometry: { type: 'LineString', coordinates: [] } });
         renderSavedData();
       }
       openSheet('tracks');
@@ -4633,64 +4628,60 @@
 
     function zoomToTrack(idx) {
       const t = appState.tracks[idx];
-      if (!t || t.points.length < 2) return;
+      if (!t || t.points.length === 0) return;
       appState.followGPS = false;
       document.getElementById('btn-locate').classList.remove('primary-active');
       const bounds = new maplibregl.LngLatBounds();
       t.points.forEach(p => bounds.extend([p[1], p[0]]));
-      map.fitBounds(bounds, { padding: 60 });
+      map.fitBounds(bounds, { padding: 50 });
       closeSheet();
     }
 
-    function deleteTrack(idx) { appState.tracks.splice(idx, 1); saveData(); renderSavedData(); openSheet('tracks'); }
-    function deletePOI(idx) { appState.pois.splice(idx, 1); saveData(); renderSavedData(); openSheet('pois'); }
+    function renderSavedData() {
+      poiMarkers.forEach(m => m.remove());
+      poiMarkers = [];
+      appState.pois.forEach(p => {
+        const pinEl = createPOIPinElement(p.color || '#ef4444');
+        const marker = new maplibregl.Marker({ element: pinEl, anchor: 'bottom' })
+          .setLngLat([p.lng, p.lat])
+          .setPopup(new maplibregl.Popup({ offset: 36 }).setHTML(`<b>${p.name}</b><br>48P ${p.utmE} ${p.utmN}`))
+          .addTo(map);
+        poiMarkers.push(marker);
+      });
+
+      if (map.getSource('saved-tracks')) {
+        const features = appState.tracks.map(t => ({
+          type: 'Feature',
+          properties: { name: t.name },
+          geometry: { type: 'LineString', coordinates: smoothCoordinates(t.points) }
+        }));
+        map.getSource('saved-tracks').setData({ type: 'FeatureCollection', features });
+      }
+    }
+
+    function deletePOI(idx) {
+      appState.pois.splice(idx, 1);
+      saveData(); renderSavedData(); openSheet('pois');
+    }
+
+    function deleteTrack(idx) {
+      appState.tracks.splice(idx, 1);
+      saveData(); renderSavedData(); openSheet('tracks');
+    }
 
     function saveData() {
       localStorage.setItem('phanna_maps_pois', JSON.stringify(appState.pois));
       localStorage.setItem('phanna_maps_tracks', JSON.stringify(appState.tracks));
     }
 
-    function renderSavedData() {
-      poiMarkers.forEach(m => m.remove());
-      poiMarkers = [];
-
-      appState.pois.forEach((p, idx) => {
-        const pinColor = p.color || '#ef4444';
-        const pinEl = createPOIPinElement(pinColor);
-
-        const popup = new maplibregl.Popup({ offset: 34 }).setHTML(`
-          <div style="font-size:12px;">
-            <b>${p.name}</b><br>48P: ${p.utmE}, ${p.utmN}<br>
-            <button onclick="deletePOI(${idx})" class="glossy-red" style="margin-top:6px;padding:4px 10px;border-radius:999px;font-size:10px;font-weight:700;">លុបចេញ (Delete)</button>
-          </div>
-        `);
-
-        const marker = new maplibregl.Marker({ element: pinEl, anchor: 'bottom' })
-          .setLngLat([p.lng, p.lat])
-          .setPopup(popup)
-          .addTo(map);
-        poiMarkers.push(marker);
-      });
-
-      if (map.getSource('saved-tracks')) {
-        map.getSource('saved-tracks').setData({
-          type: 'FeatureCollection',
-          features: appState.tracks.map(t => ({
-            type: 'Feature',
-            geometry: { type: 'LineString', coordinates: smoothCoordinates(t.points) }
-          }))
-        });
-      }
-    }
-
     function goToUTM() {
-      const e = document.getElementById('search-e').value;
-      const n = document.getElementById('search-n').value;
-      if (!e || !n) return alert("សូមបញ្ចូលលេខ X និង Y ឱ្យបានត្រឹមត្រូវ!");
+      const e = parseFloat(document.getElementById('search-e').value);
+      const n = parseFloat(document.getElementById('search-n').value);
+      if (isNaN(e) || isNaN(n)) return alert("សូមបញ្ចូលលេខ Easting និង Northing ឱ្យបានត្រឹមត្រូវ!");
       const { lat, lng } = fromUTM48N(e, n);
       appState.followGPS = false;
       document.getElementById('btn-locate').classList.remove('primary-active');
-      map.flyTo({ center: [lng, lat], zoom: 16 });
+      map.flyTo({ center: [lng, lat], zoom: 17 });
       closeSheet();
     }
 
@@ -4702,35 +4693,35 @@
     }
 
     function exportCSV() {
-      let csv = "Type,Name,UTM_Easting,UTM_Northing,Latitude,Longitude,Date\n";
-      appState.pois.forEach(p => { csv += `POI,"${p.name}",${p.utmE},${p.utmN},${p.lat},${p.lng},"${p.time}"\n`; });
-      appState.tracks.forEach(t => {
-        t.points.forEach((pt, i) => {
-          const u = toUTM48N(pt[0], pt[1]);
-          csv += `TRACK,"${t.name} #${i+1}",${u.e},${u.n},${pt[0]},${pt[1]},"${t.date}"\n`;
-        });
-      });
-      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'Phanna_Maps_Data_48P.csv'; a.click();
+      let csv = "Type,Name,Latitude,Longitude,UTM48N_Easting,UTM48N_Northing,Date\n";
+      appState.pois.forEach(p => { csv += `POI,"${p.name}",${p.lat},${p.lng},${p.utmE},${p.utmN},"${p.time}"\n`; });
+      downloadFile(csv, "phanna_maps_export.csv", "text/csv;charset=utf-8;");
     }
 
     function exportGeoJSON() {
       const features = [];
-      appState.pois.forEach(p => {
-        features.push({ type: "Feature", properties: { name: p.name, color: p.color || '#ef4444', utm_e: p.utmE, utm_n: p.utmN }, geometry: { type: "Point", coordinates: [p.lng, p.lat] } });
-      });
-      appState.tracks.forEach(t => {
-        features.push({ type: "Feature", properties: { name: t.name, date: t.date }, geometry: { type: "LineString", coordinates: smoothCoordinates(t.points) } });
-      });
-      const blob = new Blob([JSON.stringify({ type: "FeatureCollection", features }, null, 2)], { type: 'application/json' });
-      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'Phanna_Maps_Data.geojson'; a.click();
+      appState.pois.forEach(p => features.push({ type: "Feature", properties: { name: p.name, type: "POI", utm: `48P ${p.utmE} ${p.utmN}` }, geometry: { type: "Point", coordinates: [p.lng, p.lat] } }));
+      appState.tracks.forEach(t => features.push({ type: "Feature", properties: { name: t.name, type: "Track" }, geometry: { type: "LineString", coordinates: smoothCoordinates(t.points) } }));
+      downloadFile(JSON.stringify({ type: "FeatureCollection", features }, null, 2), "phanna_maps_export.geojson", "application/json");
     }
 
-    lucide.createIcons();
+    function downloadFile(content, filename, mime) {
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = filename; a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    if (typeof lucide !== 'undefined') {
+      lucide.createIcons();
+    }
 
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js').catch(() => {});
+        navigator.serviceWorker.register('./sw.js', { scope: './' })
+          .then((reg) => console.log('SW registered:', reg.scope))
+          .catch((err) => console.warn('SW failed:', err));
       });
     }
   </script>
