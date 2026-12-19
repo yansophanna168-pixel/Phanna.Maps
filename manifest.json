@@ -1,89 +1,14 @@
 {
-  "id": "./",
-  "name": "Phanna Maps",
-  "short_name": "PhannaMaps",
-  "description": "Offline GPS & UTM Zone 48N Field Mapping App",
+  "name": "Phanna Maps - Offline GPS",
+  "short_name": "Phanna Maps",
+  "description": "កម្មវិធីផែនទី Offline GPS, UTM Zone 48N, វាស់ទំហំដី និង GeoPDF",
   "start_url": "./index.html",
   "scope": "./",
-  "lang": "km",
-  "dir": "ltr",
   "display": "standalone",
-  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "portrait",
   "background_color": "#090d16",
   "theme_color": "#047857",
-  "orientation": "portrait",
-  "categories": ["navigation", "utilities", "maps"],
-  "iarc_rating_id": "e84b072d-71b3-4d3e-86ae-31a8ce4e53b7",
-  "prefer_related_applications": false,
-  "related_applications": [
-    {
-      "platform": "webapp",
-      "url": "./manifest.json"
-    }
-  ],
-  "launch_handler": {
-    "client_mode": "focus-existing"
-  },
-  "edge_side_panel": {
-    "preferred_width": 400
-  },
-  "scope_extensions": [],
-  "protocol_handlers": [
-    {
-      "protocol": "web+phannamaps",
-      "url": "./index.html?q=%s"
-    }
-  ],
-  "file_handlers": [
-    {
-      "action": "./index.html",
-      "accept": {
-        "application/pdf": [".pdf"],
-        "application/geo+json": [".geojson"],
-        "application/vnd.google-earth.kml+xml": [".kml"]
-      }
-    }
-  ],
-  "share_target": {
-    "action": "./index.html",
-    "method": "GET",
-    "params": {
-      "title": "title",
-      "text": "text",
-      "url": "url"
-    }
-  },
-  "shortcuts": [
-    {
-      "name": "Phanna Maps",
-      "short_name": "Maps",
-      "description": "Open Offline GPS Map",
-      "url": "./index.html",
-      "icons": [
-        {
-          "src": "./logo_splash.png",
-          "sizes": "192x192",
-          "type": "image/png"
-        }
-      ]
-    }
-  ],
-  "screenshots": [
-    {
-      "src": "./logo_splash.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "form_factor": "narrow",
-      "label": "Phanna Maps Mobile View"
-    },
-    {
-      "src": "./logo_splash.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "form_factor": "wide",
-      "label": "Phanna Maps Desktop View"
-    }
-  ],
+  "lang": "km",
   "icons": [
     {
       "src": "./logo_splash.png",
@@ -95,7 +20,13 @@
       "src": "./logo_splash.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "./logo_splash.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }
