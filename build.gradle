@@ -1,25 +1,37 @@
-  buildscript {
+plugins {
+    id 'com.android.application'
+    // បើបងប្រើ Firebase ក្នុង Android ផ្ទាល់ ត្រូវបន្ថែមបន្ទាត់នេះ៖
+    // id 'com.google.gms.google-services'
+}
 
-    repositories {
-      // Check that you have the following line (if not, add it):
-      google()  // Google's Maven repository
+android {
+    namespace "com.yansophanna.phannamaps"
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "com.yansophanna.phannamaps"
+        minSdk 23
+        targetSdk 34
+        versionCode 1
+        versionName "1.0"
     }
 
-    dependencies {
-      // ...
-
-      // Add the following lines:
-      classpath 'com.google.gms:google-services:4.6.0'  // Google services Gradle plugin
-      implementation 'com.google.android.gms:18.11.1'
+    buildTypes {
+        release {
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
     }
-  }
 
-  allprojects {
-    // ...
-
-    repositories {
-      // Check that you have the following line (if not, add it):
-      google()  // Google's Maven repository
-      // ...
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
     }
-  }
+}
+
+dependencies {
+    implementation 'androidx.appcompat:appcompat:1.6.1'
+    implementation 'com.google.android.material:material:1.11.0'
+    // សម្រាប់ PWABuilder / Trusted Web Activity (TWA)
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.5.0'
+}
