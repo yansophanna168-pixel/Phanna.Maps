@@ -1,63 +1,18 @@
 {
-  "name": "Phanna Maps - Offline GPS",
+  "name": "Phanna Maps",
   "short_name": "Phanna Maps",
-  "description": "កម្មវិធីផែនទីក្រៅបណ្តាញ (Offline GPS) ប្រើប្រព័ន្ធនិយាមកា UTM Zone 48N សម្រាប់ល្បាតព្រៃ វាស់ទំហំដី និងបង្ហាញ GeoPDF។",
-  "id": "./index.html",
-  "start_url": "./index.html",
-  "scope": "./",
-  "display": "fullscreen",
-  "display_override": [
-    "fullscreen",
-    "standalone",
-    "minimal-ui"
-  ],
-  "orientation": "portrait-primary",
+  "description": "Offline GPS & UTM Zone 48N Field Mapping App",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
   "background_color": "#ffffff",
-  "theme_color": "#047857",
-  "lang": "km",
-  "dir": "ltr",
-  "categories": [
-    "navigation",
-    "utilities",
-    "travel"
-  ],
-  "prefer_related_applications": false,
+  "theme_color": "#1a73e8",
   "icons": [
     {
-      "src": "./1797735645605731.png",
+      "src": "1797708505626094.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any"
-    },
-    {
-      "src": "./1797735645605731.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "maskable"
-    }
-  ],
-  "screenshots": [
-    {
-      "src": "./1797735593167824.png",
-      "sizes": "1080x1920",
-      "type": "image/png",
-      "form_factor": "narrow",
-      "label": "Phanna Maps - Offline GPS Splash Screen"
-    }
-  ],
-  "shortcuts": [
-    {
-      "name": "ចាប់ផ្តើមផែនទី (Open Map)",
-      "short_name": "ផែនទី",
-      "description": "បើកផែនទី Offline GPS ភ្លាមៗ",
-      "url": "./index.html",
-      "icons": [
-        {
-          "src": "./1797735645605731.png",
-          "sizes": "512x512",
-          "type": "image/png"
-        }
-      ]
+      "purpose": "any maskable"
     }
   ]
 }
