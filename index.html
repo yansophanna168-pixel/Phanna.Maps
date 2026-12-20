@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="km">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Phanna Maps - Offline GPS</title>
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#047857" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Phanna Maps" />
+  <link rel="apple-touch-icon" href="./1797735645605731.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Battambang:wght@400;700;900&family=Moul&family=Inter:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
+  <link href="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.css" rel="stylesheet" />
+  <script src="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.9.0/proj4.js"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/togeojson/0.16.0/togeojson.min.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+  <style>
+    :root { --primary: #047857; --primary-dark: #065f46; --selection-color: #3b82f6; --bg-light: #ffffff; --text-dark: #0f172a; }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; font-family: 'Battambang', 'Inter', sans-serif; background: #0f172a; color: var(--text-dark); user-select: none; }
+    #map { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; }
+    #app-splash-screen { position: fixed; inset: 0; z-index: 9999; background: linear-gradient(160deg, #064e3b 0%, #0f172a 100%); display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 60px 24px 36px; transition: opacity 0.45s ease; }
+    #app-splash-screen.splash-hide { opacity: 0; pointer-events: none; }
+    .splash-center-content { display: flex; flex-direction: column; align-items: center; margin: auto 0; }
+    .splash-logo-wrap { width: 120px; height: 120px; border-radius: 30px; overflow: hidden; box-shadow: 0 20px 50px rgba(0,0,0,0.45); border: 3px solid rgba(52,211,153,0.4); background: #0f172a; margin-bottom: 18px; }
+    .splash-logo-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .splash-title { font-size: 32px; font-weight: 900; color: #fff; letter-spacing: 0.5px; }
+    .splash-title span { color: #34d399; }
+    .splash-subtitle { font-size: 11px; font-weight: 700; color: #94a3b8; letter-spacing: 2px; margin-top: 4px; }
+    .splash-footer { width: 100%; max-width: 240px; text-align: center; }
+    .splash-loader-track { width: 100%; height: 4px; background: rgba(255,255,255,0.15); border-radius: 99px; overflow: hidden; margin-bottom: 10px; }
+    .splash-loader-bar { width: 45%; height: 100%; background: #34d399; border-radius: 99px; animation: splashLoad 1.2s infinite ease-in-out; }
+    @keyframes splashLoad { 0% { transform: translateX(-100%); } 100% { transform: translateX(250%); } }
+    .splash-copyright { font-size: 11px; color: rgba(255,255,255,0.5); }
+    #auth-overlay, #profile-overlay { position: fixed; inset: 0; z-index: 5000; background: #fff; display: none; flex-direction: column; overflow-y: auto; }
+    #auth-overlay.open, #profile-overlay.open { display: flex; }
+    .auth-top-bar, .prof-top-bar { display: flex; justify-content: space-between; align-items: center; padding: max(14px, env(safe-area-inset-top)) 16px 10px; }
+    .auth-back-link, .auth-skip-top-btn, .prof-back-btn { display: flex; align-items: center; gap: 4px; background: none; border: none; font-size: 14px; font-weight: 700; color: #0f172a; cursor: pointer; }
+    .auth-clean-container { width: 100%; max-width: 390px; margin: 0 auto; padding: 10px 24px 36px; display: flex; flex-direction: column; align-items: center; }
+    .auth-app-icon { width: 84px; height: 84px; border-radius: 22px; overflow: hidden; margin-bottom: 14px; box-shadow: 0 10px 25px rgba(0,0,0,0.12); }
+    .auth-app-icon img { width: 100%; height: 100%; object-fit: cover; }
+    .auth-heading { font-size: 22px; font-weight: 900; margin-bottom: 16px; }
+    .auth-tabs-clean { display: flex; width: 100%; background: #f1f5f9; border-radius: 14px; padding: 4px; margin-bottom: 18px; }
+    .auth-tab-clean { flex: 1; border: none; background: transparent; padding: 10px; border-radius: 11px; font-weight: 800; font-size: 12.5px; color: #64748b; cursor: pointer; }
+    .auth-tab-clean.active { background: #fff; color: #047857; box-shadow: 0 2px 6px rgba(0,0,0,0.08); }
+    .auth-field { width: 100%; margin-bottom: 12px; }
+    .auth-field label { display: block; font-size: 12px; font-weight: 700; color: #334155; margin-bottom: 5px; }
+    .auth-field input { width: 100%; padding: 12px 14px; border-radius: 12px; border: 1.5px solid #cbd5e1; font-size: 14px; outline: none; }
+    .auth-continue-btn { width: 100%; padding: 13px; border: none; border-radius: 999px; background: #047857; color: #fff; font-size: 14px; font-weight: 800; cursor: pointer; margin-top: 6px; }
+    .auth-divider-text { font-size: 11.5px; color: #94a3b8; margin: 18px 0 10px; font-weight: 600; }
+    .auth-outline-pill { width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 11px; border-radius: 999px; border: 1.5px solid #cbd5e1; color: #0f172a; font-size: 13px; font-weight: 700; text-decoration: none; }
+    .fb-otp-container { display: flex; gap: 6px; justify-content: center; }
+    .fb-otp-box { width: 42px; height: 48px; text-align: center; font-size: 20px; font-weight: 900; border-radius: 10px; border: 1.5px solid #94a3b8; }
+    .prof-title { font-size: 17px; font-weight: 900; }
+    .prof-avatar-section { display: flex; flex-direction: column; align-items: center; padding: 18px 0; }
+    .prof-avatar-circle { width: 96px; height: 96px; border-radius: 50%; background: #6b1d3e; overflow: hidden; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+    .prof-avatar-circle img { width: 100%; height: 100%; object-fit: cover; }
+    .prof-edit-photo-btn { margin-top: 8px; background: none; border: none; color: #047857; font-weight: 800; font-size: 13px; cursor: pointer; }
+    .prof-card { margin: 0 16px; background: #f8fafc; border-radius: 16px; border: 1px solid #e2e8f0; overflow: hidden; }
+    .prof-row { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px; border-bottom: 1px solid #e2e8f0; cursor: pointer; font-size: 13.5px; }
+    .prof-row:last-child { border-bottom: none; }
+    .prof-row-label { font-weight: 700; color: #0f172a; }
+    .prof-row-val { color: #64748b; display: flex; align-items: center; gap: 6px; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .prof-row-val.green { color: #047857; font-weight: 700; }
+    .top-hud { position: fixed; top: max(10px, env(safe-area-inset-top)); left: 10px; right: 10px; z-index: 20; background: rgba(15, 23, 42, 0.84); backdrop-filter: blur(12px); color: #fff; border-radius: 16px; padding: 9px 13px; border: 1px solid rgba(255,255,255,0.14); box-shadow: 0 8px 24px rgba(0,0,0,0.28); }
+    .hud-brand { display: flex; align-items: center; justify-content: space-between; margin-bottom: 2px; }
+    .app-name { font-size: 14px; font-weight: 900; letter-spacing: 0.3px; }
+    .brand-phanna { color: #fff; } .brand-maps { color: #34d399; }
+    .heading-badge { background: rgba(255,255,255,0.12); padding: 2px 8px; border-radius: 99px; font-size: 11px; font-weight: 800; }
+    .badge-offline { background: #047857; padding: 2px 8px; border-radius: 99px; font-size: 10px; font-weight: 800; text-align: center; line-height: 1.1; }
+    .hud-header { display: flex; justify-content: space-between; align-items: center; font-size: 9.5px; color: #94a3b8; font-weight: 700; }
+    .coord-main { font-size: 16px; font-weight: 900; color: #34d399; letter-spacing: 0.4px; margin: 1px 0; font-family: 'Inter', monospace; }
+    .coord-sub { display: flex; justify-content: space-between; font-size: 10.5px; color: #cbd5e1; font-weight: 600; }
+    .measure-banner { position: fixed; top: calc(max(10px, env(safe-area-inset-top)) + 98px); left: 10px; right: 10px; z-index: 25; background: rgba(15,23,42,0.94); color: #fff; border-radius: 16px; padding: 10px 12px; display: none; flex-direction: column; gap: 8px; box-shadow: 0 10px 30px rgba(0,0,0,0.35); border: 1px solid rgba(52,211,153,0.4); }
+    .measure-header-row { display: flex; align-items: center; gap: 10px; }
+    .measure-icon-badge { width: 34px; height: 34px; border-radius: 10px; background: rgba(52,211,153,0.18); color: #34d399; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .measure-actions-grid { display: flex; flex-wrap: wrap; gap: 6px; }
+    .m-modern-btn { flex: 1; min-width: 70px; border: none; border-radius: 11px; padding: 6px 8px; display: inline-flex; align-items: center; justify-content: center; gap: 5px; cursor: pointer; font-weight: 800; }
+    .m-modern-btn.coord-btn { background: #1e293b; color: #38bdf8; border: 1px solid rgba(56,189,248,0.3); }
+    .m-modern-btn.pdf-btn { background: #1e293b; color: #f59e0b; border: 1px solid rgba(245,158,11,0.3); }
+    .m-modern-btn.jpeg-btn { background: #1e293b; color: #a78bfa; border: 1px solid rgba(167,139,250,0.3); }
+    .btn-clean-undo { background: #f1f5f9; color: #0f172a; }
+    .glossy-red { background: #dc2626; color: #fff; border: none; }
+    .glossy-green { background: #047857; color: #fff; border: none; }
+    .m-btn-text { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.05; }
+    .m-btn-text .km { font-size: 10px; font-weight: 800; } .m-btn-text .en { font-size: 8px; opacity: 0.8; }
+    .center-crosshair { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); pointer-events: none; z-index: 10; }
+    .measure-drag-dot { width: 18px; height: 18px; border-radius: 50%; background: var(--selection-color); border: 2.5px solid #fff; box-shadow: 0 2px 6px rgba(0,0,0,0.45); cursor: grab; }
+    .right-controls { position: fixed; right: 12px; bottom: 96px; z-index: 15; display: flex; flex-direction: column; gap: 9px; align-items: center; }
+    .fab-btn { width: 44px; height: 44px; border-radius: 50%; border: none; background: rgba(255,255,255,0.95); color: #0f172a; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 14px rgba(0,0,0,0.22); cursor: pointer; }
+    .fab-btn.primary-active { background: #047857; color: #fff; }
+    .fab-btn.heading-active { background: #2563eb; color: #fff; }
+    .mini-compass-ring { width: 44px; height: 44px; border-radius: 50%; background: rgba(15,23,42,0.88); border: 2px solid #fff; display: flex; align-items: center; justify-content: center; color: #ef4444; font-weight: 900; font-size: 13px; cursor: pointer; box-shadow: 0 4px 14px rgba(0,0,0,0.25); }
+    .bottom-pill-nav { position: fixed; bottom: max(14px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); z-index: 20; display: flex; gap: 10px; padding: 8px 12px; border-radius: 999px; background: rgba(255,255,255,0.95); backdrop-filter: blur(12px); box-shadow: 0 10px 30px rgba(0,0,0,0.22); }
+    .bottom-pill-nav.night-mode { background: rgba(15,23,42,0.92); border: 1px solid rgba(255,255,255,0.12); }
+    .nav-circle-btn { width: 48px; height: 48px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #475569; cursor: pointer; transition: all 0.2s ease; }
+    .bottom-pill-nav.night-mode .nav-circle-btn { color: #cbd5e1; }
+    .nav-circle-btn.active { background: #047857; color: #fff; transform: translateY(-2px); box-shadow: 0 6px 14px rgba(4,120,87,0.35); }
+    .bottom-sheet { position: fixed; left: 0; right: 0; bottom: 0; max-height: 78vh; z-index: 100; background: #fff; border-radius: 24px 24px 0 0; box-shadow: 0 -10px 35px rgba(0,0,0,0.25); transform: translateY(105%); transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1); display: flex; flex-direction: column; padding-bottom: max(18px, env(safe-area-inset-bottom)); }
+    .bottom-sheet.open { transform: translateY(0); }
+    .sheet-header { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px 10px; border-bottom: 1px solid #e2e8f0; gap: 10px; }
+    .sheet-title { display: flex; align-items: center; gap: 8px; font-size: 14.5px; font-weight: 900; color: #0f172a; flex: 1; min-width: 0; }
+    .sheet-title-en { display: block; font-size: 10px; font-weight: 600; color: #64748b; }
+    .back-arrow-btn { background: #f0fdf4; border: none; border-radius: 10px; width: 34px; height: 34px; display: flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; }
+    .btn-close-white { background: #f1f5f9; border: 1px solid #e2e8f0; }
+    #sheet-content { padding: 14px 16px; overflow-y: auto; }
+    .btn { width: 100%; border: none; border-radius: 14px; padding: 11px 14px; font-weight: 800; font-size: 13px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 8px; }
+    .btn-primary { background: #047857; color: #fff; } .btn-dark { background: #0f172a; color: #fff; } .btn-danger { background: #dc2626; color: #fff; } .btn-telegram { background: #0088cc; color: #fff; text-decoration: none; }
+    .btn-text-stack { display: flex; flex-direction: column; align-items: center; line-height: 1.15; } .bi-en { font-size: 9.5px; opacity: 0.85; font-weight: 600; }
+    .pill3d-btn { width: 100%; border: none; border-radius: 16px; padding: 0; margin-bottom: 10px; cursor: pointer; overflow: hidden; }
+    .pill3d-btn.green .pill3d-inner { background: #047857; color: #fff; } .pill3d-btn.red .pill3d-inner { background: #dc2626; color: #fff; } .pill3d-btn.dark .pill3d-inner { background: #0f172a; color: #fff; }
+    .pill3d-inner { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 13px; font-weight: 800; }
+    .pill3d-text { display: flex; flex-direction: column; align-items: center; line-height: 1.15; } .pill3d-text .km { font-size: 13.5px; } .pill3d-text .en { font-size: 9.5px; opacity: 0.85; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .input-group { margin-bottom: 10px; }
+    .input-group label { display: block; font-size: 12px; font-weight: 800; color: #0f172a; margin-bottom: 4px; }
+    .input-group label span { display: block; font-size: 9.5px; color: #64748b; font-weight: 600; }
+    .input-group input, .input-group textarea, .input-group select { width: 100%; padding: 10px 12px; border-radius: 11px; border: 1.5px solid #cbd5e1; font-size: 13px; font-family: inherit; outline: none; background: #fff; }
+    .swipe-item-container { position: relative; overflow: hidden; border-radius: 14px; margin-bottom: 7px; background: #0f172a; }
+    .swipe-actions-backdrop { position: absolute; right: 0; top: 0; bottom: 0; width: 192px; display: flex; align-items: center; justify-content: space-evenly; padding: 0 4px; }
+    .swipe-circle-action { background: none; border: none; color: #fff; display: flex; flex-direction: column; align-items: center; gap: 2px; cursor: pointer; }
+    .swipe-circle-icon { width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+    .swipe-circle-label-km { font-size: 9px; font-weight: 800; } .swipe-circle-label-en { font-size: 7.5px; opacity: 0.8; }
+    .swipe-foreground { position: relative; z-index: 2; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 14px; padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .list-item-info h4 { margin: 0; font-size: 13px; font-weight: 800; color: #0f172a; } .list-item-info p { margin: 2px 0 0; font-size: 10.5px; color: #64748b; }
+    .color-swatch-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+    .color-swatch { width: 28px; height: 28px; border-radius: 50%; border: 2px solid #cbd5e1; cursor: pointer; }
+    .color-swatch.selected { box-shadow: 0 0 0 3px rgba(4, 120, 87, 0.35); border-color: #fff; }
+    .disp-section-label { font-size: 11px; font-weight: 800; color: #047857; text-transform: uppercase; margin-bottom: 6px; }
+    .disp-row { display: flex; justify-content: space-between; align-items: center; padding: 12px 4px; border-bottom: 1px solid #f1f5f9; cursor: pointer; gap: 10px; }
+    .disp-row-title { font-size: 13.5px; font-weight: 800; color: #0f172a; } .disp-row-sub { font-size: 10.5px; color: #64748b; }
+    .disp-dot-btn { width: 24px; height: 24px; border-radius: 50%; border: 2px solid #cbd5e1; flex-shrink: 0; }
+    .disp-palette-drawer { background: #f8fafc; padding: 10px; border-radius: 12px; border: 1px solid #e2e8f0; margin-bottom: 8px; }
+    .av-switch { position: relative; display: inline-block; width: 44px; height: 24px; flex-shrink: 0; }
+    .av-switch input { opacity: 0; width: 0; height: 0; }
+    .av-slider { position: absolute; inset: 0; background: #cbd5e1; border-radius: 99px; transition: 0.2s; cursor: pointer; }
+    .av-slider:before { content: ""; position: absolute; height: 18px; width: 18px; left: 3px; bottom: 3px; background: #fff; border-radius: 50%; transition: 0.2s; }
+    .av-switch input:checked + .av-slider { background: #047857; } .av-switch input:checked + .av-slider:before { transform: translateX(20px); }
+    .loading-box { display: none; background: #fef3c7; color: #92400e; padding: 10px; border-radius: 12px; font-size: 12px; font-weight: 800; text-align: center; margin-bottom: 10px; }
+    .av-preview-box { position: relative; height: 190px; border-radius: 16px; overflow: hidden; background: #0f172a; margin-bottom: 10px; }
+    .av-preview-img { width: 100%; height: 100%; object-fit: contain; transition: transform 0.2s ease; }
+    .av-corner-pin { position: absolute; width: 24px; height: 24px; border-radius: 50%; background: #ef4444; color: #fff; font-size: 12px; font-weight: 900; display: flex; align-items: center; justify-content: center; border: 2px solid #fff; }
+    .av-corner-label { position: absolute; font-size: 9px; font-weight: 800; color: #fff; background: rgba(15,23,42,0.75); padding: 2px 5px; border-radius: 6px; line-height: 1.1; }
+    .av-stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-bottom: 10px; }
+    .av-stat-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 8px 10px; }
+    .av-stat-title { font-size: 10px; font-weight: 800; color: #64748b; } .av-stat-title span, .av-stat-val span { display: block; font-size: 8.5px; color: #94a3b8; }
+    .av-stat-val { font-size: 12.5px; font-weight: 900; color: #0f172a; margin-top: 2px; }
+    .av-card { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 14px; padding: 12px; margin-bottom: 10px; }
+    .av-fine-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+    .av-fine-field label { font-size: 10.5px; font-weight: 800; color: #0f172a; display: block; } .av-fine-field label span { display: block; font-size: 8.5px; color: #64748b; }
+    .av-fine-input-wrap { display: flex; align-items: center; gap: 3px; background: #fff; border: 1.5px solid #cbd5e1; border-radius: 9px; padding: 4px 6px; margin-top: 3px; }
+    .av-fine-input-wrap input { width: 100%; border: none; outline: none; font-size: 12px; font-weight: 800; padding: 0; }
+    .av-fine-hint { font-size: 8.5px; color: #64748b; margin-top: 2px; line-height: 1.15; }
+    .av-gcp-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid #e2e8f0; }
+    .av-gcp-num { width: 26px; height: 26px; border-radius: 50%; background: #047857; color: #fff; font-size: 12px; font-weight: 900; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .help-support-card { background: #f8fafc; border: 1.5px solid #e2e8f0; border-radius: 16px; overflow: hidden; }
+    .help-support-header { display: flex; justify-content: space-between; align-items: center; padding: 13px 14px; cursor: pointer; }
+    .help-support-title { display: flex; align-items: center; gap: 10px; font-size: 13.5px; font-weight: 800; }
+    .help-support-body { display: none; padding: 12px 14px 14px; border-top: 1px solid #e2e8f0; }
+    .help-support-body.open { display: block; }
+    .poi-pin-wrapper { cursor: pointer; } .user-gps-wrapper { pointer-events: none; } .user-gps-rotator { transition: transform 0.25s ease-out; }
+  </style>
+</head>
+<body>
+  <div id="app-splash-screen">
+    <div class="splash-center-content">
+      <div class="splash-logo-wrap">
+        <img id="splash-logo-img" src="./1797735645605731.png" alt="Phanna Maps Logo" onerror="if(!this.dataset.tried){this.dataset.tried='1';this.src='./1797735593167824.png';}else{this.style.display='none';document.getElementById('splash-fallback-svg').style.display='flex';}" />
+        <div id="splash-fallback-svg" style="display:none;width:100%;height:100%;align-items:center;justify-content:center;background:#0f172a;">
+          <svg width="70" height="70" viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="none" stroke="#10b981" stroke-width="5"/><polygon points="50,12 63,50 50,42 37,50" fill="#ef4444"/><polygon points="50,88 63,50 50,58 37,50" fill="#ffffff"/></svg>
+        </div>
+      </div>
+      <div class="splash-title">Phanna<span>Maps</span></div>
+      <div class="splash-subtitle">OFFLINE GPS • UTM ZONE 48N</div>
+    </div>
+    <div class="splash-footer">
+      <div class="splash-loader-track"><div class="splash-loader-bar"></div></div>
+      <div class="splash-copyright">© 2026 Phanna Maps</div>
+    </div>
+  </div>
+
+  <div id="profile-overlay">
+    <div class="prof-top-bar">
+      <button class="prof-back-btn" onclick="closeProfileOverlay()"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="15 18 9 12 15 6"/></svg></button>
+      <div class="prof-title">Profile</div><div style="width:40px;"></div>
+    </div>
+    <div class="prof-avatar-section">
+      <div class="prof-avatar-circle" id="prof-avatar-box" onclick="document.getElementById('prof-photo-input').click()"></div>
+      <button class="prof-edit-photo-btn" onclick="document.getElementById('prof-photo-input').click()">Edit photo</button>
+      <input type="file" id="prof-photo-input" accept="image/*" style="display:none;" onchange="handleProfilePhotoUpload(event)" />
+    </div>
+    <div class="prof-card">
+      <div class="prof-row" onclick="editProfileField('name', 'Name (ឈ្មោះ)')"><span class="prof-row-label">Name</span><span class="prof-row-val"><span id="prof-val-name">User</span> <span>›</span></span></div>
+      <div class="prof-row" onclick="editProfileField('about', 'About (អំពីខ្ញុំ)')"><span class="prof-row-label">About</span><span class="prof-row-val"><span id="prof-val-about">Hey there! I am using Phanna Maps</span> <span>›</span></span></div>
+      <div class="prof-row" onclick="editProfileField('username', 'Username')"><span class="prof-row-label">Username</span><span class="prof-row-val green"><span id="prof-val-username">Reserve username</span> <span>›</span></span></div>
+      <div class="prof-row" onclick="editProfileField('phone', 'Phone number (លេខទូរស័ព្ទ)')"><span class="prof-row-label">Phone number</span><span class="prof-row-val"><span id="prof-val-phone">Not set</span> <span>›</span></span></div>
+      <div class="prof-row" onclick="editProfileField('links', 'Links (តំណភ្ជាប់)')"><span class="prof-row-label">Links</span><span class="prof-row-val green"><span id="prof-val-links">Add links</span> <span>›</span></span></div>
+    </div>
+  </div>
+
+  <div id="auth-overlay">
+    <div class="auth-top-bar">
+      <button class="auth-back-link" onclick="skipLogin()"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="15 18 9 12 15 6"/></svg><span>Back</span></button>
+      <button class="auth-skip-top-btn" onclick="skipLogin()"><span>Skip</span><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="9 18 15 12 9 6"/></svg></button>
+    </div>
+    <div class="auth-clean-container">
+      <div class="auth-app-icon"><img src="./1797735645605731.png" alt="Phanna Maps" onerror="if(!this.dataset.tried){this.dataset.tried='1';this.src='./1797735593167824.png';}" /></div>
+      <div class="auth-heading">Log in or Sign up</div>
+      <div class="auth-tabs-clean">
+        <button class="auth-tab-clean active" id="tab-login-btn" onclick="switchAuthTab('login')">ចូលគណនី (Login)</button>
+        <button class="auth-tab-clean" id="tab-register-btn" onclick="switchAuthTab('register')">បង្កើតគណនី (Sign Up)</button>
+      </div>
+      <div id="auth-form-login" style="width:100%;">
+        <div class="auth-field"><label>អ៊ីម៉ែល ឬ លេខទូរស័ព្ទ (Email or Phone)</label><input type="text" id="login-identifier" placeholder="Enter your email or phone" /></div>
+        <div class="auth-field"><label>ពាក្យសម្ងាត់ (Password)</label><input type="password" id="login-password" placeholder="Enter your password" /></div>
+        <button class="auth-continue-btn" id="btn-login-submit" onclick="handleLoginSubmit()">Continue / ចូលគណនី</button>
+      </div>
+      <div id="auth-form-register" style="width:100%; display:none;">
+        <div class="auth-field"><label>ឈ្មោះពេញ (Full Name)</label><input type="text" id="reg-name" placeholder="ឧ. យ៉ាន សុផាន់ណា" /></div>
+        <div class="auth-field"><label>អ៊ីម៉ែល ឬ លេខទូរស័ព្ទ (Email or Phone)</label><input type="text" id="reg-identifier" placeholder="ឧ. 0888892234 ឬ email@gmail.com" /></div>
+        <div class="auth-field" id="reg-password-wrap"><label>បង្កើតពាក្យសម្ងាត់ (Password)</label><input type="password" id="reg-password" placeholder="យ៉ាងតិច 6 តួអក្សរ..." /></div>
+        <div class="auth-field" id="reg-otp-wrap" style="display:none;">
+          <label style="color:#1877f2;text-align:center;">បញ្ចូលកូដសុវត្ថិភាព ៦ ខ្ទង់ (Enter 6-digit code)</label>
+          <div class="fb-otp-container">
+            <input type="text" inputmode="numeric" maxlength="1" class="fb-otp-box" oninput="handleOtpInput(this,0)" onkeydown="handleOtpKeydown(event,0)" onpaste="handleOtpPaste(event)" />
+            <input type="text" inputmode="numeric" maxlength="1" class="fb-otp-box" oninput="handleOtpInput(this,1)" onkeydown="handleOtpKeydown(event,1)" onpaste="handleOtpPaste(event)" />
+            <input type="text" inputmode="numeric" maxlength="1" class="fb-otp-box" oninput="handleOtpInput(this,2)" onkeydown="handleOtpKeydown(event,2)" onpaste="handleOtpPaste(event)" />
+            <input type="text" inputmode="numeric" maxlength="1" class="fb-otp-box" oninput="handleOtpInput(this,3)" onkeydown="handleOtpKeydown(event,3)" onpaste="handleOtpPaste(event)" />
+            <input type="text" inputmode="numeric" maxlength="1" class="fb-otp-box" oninput="handleOtpInput(this,4)" onkeydown="handleOtpKeydown(event,4)" onpaste="handleOtpPaste(event)" />
+            <input type="text" inputmode="numeric" maxlength="1" class="fb-otp-box" oninput="handleOtpInput(this,5)" onkeydown="handleOtpKeydown(event,5)" onpaste="handleOtpPaste(event)" />
+          </div>
+          <input type="hidden" id="reg-otp-code" />
+        </div>
+        <div id="recaptcha-container" style="margin:8px 0;display:flex;justify-content:center;"></div>
+        <button class="auth-continue-btn" id="btn-reg-submit" onclick="handleRegisterSubmit()">Create Account / បង្កើតគណនី</button>
+      </div>
+      <div class="auth-divider-text">or contact support</div>
+      <a class="auth-outline-pill" href="https://t.me/phannasupport" target="_blank" rel="noopener noreferrer"><span>ទាក់ទង Admin (@phannasupport)</span></a>
+    </div>
+  </div>
+
+  <div class="top-hud">
+    <div class="hud-brand">
+      <span class="app-name"><span class="brand-phanna">Phanna</span><span class="brand-maps">Maps</span></span>
+      <span class="heading-badge" id="heading-readout">0° N</span>
+      <span class="badge-offline" id="gps-status">ចាប់ GPS...<br><span style="font-size:8px;opacity:0.8;">Acquiring GPS</span></span>
+    </div>
+    <div class="hud-header">
+      <span id="coord-system-label">ប្រព័ន្ធនិយាមកា UTM ZONE 48N (WGS84)</span>
+      <span id="track-live-indicator" style="color:#ef4444;font-weight:800;display:none;text-align:right;line-height:1.1;">● កំពុងកត់ត្រា<br><span style="font-size:8px;">Recording (BG)</span></span>
+    </div>
+    <div class="coord-main" id="coord-display">E: ---  |  N: ---</div>
+    <div class="coord-sub">
+      <span id="accuracy-display">លម្អៀង (Accuracy): -- m</span>
+      <span id="elevation-display">កម្ពស់ (Elevation): -- m</span>
+    </div>
+  </div>
+
+  <div class="measure-banner" id="measure-banner">
+    <div class="measure-header-row">
+      <div class="measure-icon-badge"><i data-lucide="ruler" size="18"></i></div>
+      <div id="measure-result" style="flex:1;font-size:12px;font-weight:700;line-height:1.35;">វាស់ទំហំដី៖ ចុចលើផែនទី ឬអូសកែចំណុច (0/3 ចំណុច)</div>
+    </div>
+    <div class="measure-actions-grid">
+      <button class="m-modern-btn coord-btn" id="btn-manual-coords" onclick="openSheet('manual_coords')"><div class="m-btn-text"><span class="km">បញ្ចូលនិយាមកា</span><span class="en">Enter Coords</span></div></button>
+      <button class="m-modern-btn pdf-btn" id="btn-export-land-pdf" style="display:none;" onclick="openSheet('pdf_setup')"><div class="m-btn-text"><span class="km">ចេញ PDF</span><span class="en">Export PDF</span></div></button>
+      <button class="m-modern-btn jpeg-btn" id="btn-export-land-jpeg" style="display:none;" onclick="openSheet('pdf_setup')"><div class="m-btn-text"><span class="km">ចេញ JPEG</span><span class="en">Export JPEG</span></div></button>
+      <button class="m-modern-btn btn-clean-undo" onclick="undoMeasurePoint()"><div class="m-btn-text"><span class="km">ថយ</span><span class="en">Undo</span></div></button>
+      <button class="m-modern-btn glossy-red" onclick="clearMeasure()"><div class="m-btn-text"><span class="km">លុប</span><span class="en">Clear</span></div></button>
+      <button class="m-modern-btn glossy-green" onclick="stopMeasure()"><div class="m-btn-text"><span class="km">បិទ</span><span class="en">Close</span></div></button>
+    </div>
+  </div>
+
+  <div class="center-crosshair" id="center-crosshair-box"></div>
+  <div id="map"></div>
+
+  <div class="right-controls">
+    <button class="fab-btn" onclick="openSheet('settings')" title="Settings"><i data-lucide="settings" size="19"></i></button>
+    <button class="fab-btn" onclick="openSheet('search')" title="Search"><i data-lucide="search" size="19"></i></button>
+    <button class="fab-btn heading-active" id="btn-heading-lock" onclick="toggleHeadingLock()" title="Heading Lock"><i data-lucide="navigation-2" size="20"></i></button>
+    <div class="mini-compass-ring" onclick="resetNorth()" title="Reset North"><div id="compass-dial"><span>N</span></div></div>
+    <button class="fab-btn" onclick="cycleBasemap()" title="Basemap"><i data-lucide="layers" size="19"></i></button>
+    <button class="fab-btn primary-active" id="btn-locate" onclick="locateUser()" title="Locate Me"><i data-lucide="locate-fixed" size="19"></i></button>
+  </div>
+
+  <div class="bottom-sheet" id="bottom-sheet">
+    <div class="sheet-header" id="sheet-header-bar">
+      <div class="sheet-title" id="sheet-title">Phanna Maps</div>
+      <div id="sheet-header-actions" style="display:flex;align-items:center;gap:8px;">
+        <button onclick="closeSheet()" class="btn-close-white" style="border-radius:10px;width:34px;height:34px;cursor:pointer;font-weight:900;">✕</button>
+      </div>
+    </div>
+    <div id="sheet-content"></div>
+  </div>
+
+  <input type="file" id="hidden-pdf-input" accept=".pdf,.kml,.geojson,.json,application/pdf" style="display:none;" onchange="handleMapUpload(event)" />
+
+  <div class="bottom-pill-nav" id="bottom-pill-bar">
+    <div class="nav-circle-btn" id="nav-tracks" onclick="selectNav('tracks')" title="Tracks"><i data-lucide="route" size="24"></i></div>
+    <div class="nav-circle-btn" id="nav-routes" onclick="selectNav('routes')" title="Measure Area"><i data-lucide="pencil-ruler" size="24"></i></div>
+    <div class="nav-circle-btn" id="nav-pois" onclick="selectNav('pois')" title="POIs"><i data-lucide="map-pin" size="24"></i></div>
+    <div class="nav-circle-btn" id="nav-maps" onclick="selectNav('maps')" title="My Maps"><i data-lucide="map" size="24"></i></div>
+  </div>
+
+  <script>
+    const GREEN_BACK_ARROW_SVG = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#047857" stroke-width="2.2"><line x1="20" y1="12" x2="5" y2="12"/><polyline points="11 6 5 12 11 18"/></svg>`;
+    const CLOSE_X_BTN_HTML = `<button onclick="closeSheet()" class="btn-close-white" style="border-radius:10px;width:34px;height:34px;cursor:pointer;display:flex;align-items:center;justify-content:center;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0f172a" stroke-width="2.6"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>`;
+
+    // Full Screen on first tap
+    function tryEnterFullScreen() {
+      const el = document.documentElement;
+      if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+        if (el.requestFullscreen) el.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
+        else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+      }
+    }
+    document.body.addEventListener('click', tryEnterFullScreen, { once: true });
+
+    // Firebase Setup (Offline-Safe)
+    const firebaseConfig = { apiKey: "AIzaSyDtGollM2rAoQwzQ3DqVMh4Bx6HhnX7I_Y", authDomain: "phanna-maps.firebaseapp.com", projectId: "phanna-maps", storageBucket: "phanna-maps.firebasestorage.app", messagingSenderId: "303659263492", appId: "1:303659263492:web:5050c901f8d2506d717751" };
+    let fbAuth = null, fbDb = null;
+    try { if (typeof firebase !== 'undefined') { if (!firebase.apps.length) firebase.initializeApp(firebaseConfig); fbAuth = firebase.auth(); fbDb = firebase.firestore(); } } catch (e) {}
+    let authState = { user: JSON.parse(localStorage.getItem('phanna_current_user') || 'null') };
+    let phoneConfirmationResult = null, recaptchaVerifier = null;
+
+    function formatAuthIdentifier(input) { const c = input.trim(); return c.includes('@') ? c.toLowerCase() : c.replace(/[^0-9a-zA-Z]/g, '') + '@phannamaps.app'; }
+    function formatCambodiaPhone(p) { let c = p.replace(/[^0-9+]/g, ''); if (c.startsWith('0')) return '+855' + c.substring(1); return c.startsWith('+') ? c : '+855' + c; }
+    function skipLogin() { triggerTapVibration(); document.getElementById('auth-overlay').classList.remove('open'); }
+    function openAuthOverlay(tab = 'login') { switchAuthTab(tab); document.getElementById('auth-overlay').classList.add('open'); }
+    function switchAuthTab(tab) {
+      document.getElementById('tab-login-btn').classList.toggle('active', tab === 'login');
+      document.getElementById('tab-register-btn').classList.toggle('active', tab === 'register');
+      document.getElementById('auth-form-login').style.display = tab === 'login' ? 'block' : 'none';
+      document.getElementById('auth-form-register').style.display = tab === 'register' ? 'block' : 'none';
+    }
+    function syncOtpHiddenValue() { const h = document.getElementById('reg-otp-code'); if (h) h.value = Array.from(document.querySelectorAll('.fb-otp-box')).map(b => b.value).join(''); }
+    function handleOtpInput(el, idx) { el.value = el.value.replace(/[^0-9]/g, ''); const b = document.querySelectorAll('.fb-otp-box'); if (el.value && idx < b.length - 1) b[idx + 1].focus(); syncOtpHiddenValue(); }
+    function handleOtpKeydown(e, idx) { const b = document.querySelectorAll('.fb-otp-box'); if (e.key === 'Backspace' && !b[idx].value && idx > 0) b[idx - 1].focus(); }
+    function handleOtpPaste(e) { e.preventDefault(); const t = (e.clipboardData || window.clipboardData).getData('text').replace(/[^0-9]/g, '').slice(0, 6); const b = document.querySelectorAll('.fb-otp-box'); t.split('').forEach((c, i) => { if (b[i]) b[i].value = c; }); syncOtpHiddenValue(); }
+    function getUserPhoto() { return localStorage.getItem('phanna_user_photo') || ''; }
+    function renderProfileUI() {
+      const u = authState.user || {}, photo = getUserPhoto(), box = document.getElementById('prof-avatar-box');
+      if (box) box.innerHTML = photo ? `<img src="${photo}" alt="Profile" />` : `<svg width="62" height="62" viewBox="0 0 24 24" fill="#f9a8d4"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/></svg>`;
+      const s = (id, v, f) => { const el = document.getElementById(id); if (el) el.innerText = v || f; };
+      s('prof-val-name', u.name, 'Guest User'); s('prof-val-about', u.about, 'Hey there! I am using Phanna Maps');
+      s('prof-val-username', u.username, 'Reserve username'); s('prof-val-phone', u.phone || u.identifier, 'Add phone number'); s('prof-val-links', u.links, 'Add links');
+    }
+    function openProfileOverlay() { triggerTapVibration(); renderProfileUI(); document.getElementById('profile-overlay').classList.add('open'); }
+    function closeProfileOverlay() { document.getElementById('profile-overlay').classList.remove('open'); if (activeTab === 'settings') openSheet('settings'); }
+    function handleProfilePhotoUpload(e) { const f = e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = ev => { localStorage.setItem('phanna_user_photo', ev.target.result); renderProfileUI(); }; r.readAsDataURL(f); }
+    function editProfileField(k, l) { const u = authState.user || { name: 'Guest User' }; const v = prompt(`កែសម្រួល ${l}៖`, u[k] || ''); if (v === null) return; u[k] = v.trim(); authState.user = u; localStorage.setItem('phanna_current_user', JSON.stringify(u)); if (u.id && fbDb) fbDb.collection('users').doc(u.id).set({ [k]: u[k] }, { merge: true }).catch(() => {}); renderProfileUI(); }
+    async function handleRegisterSubmit() {
+      if (!fbAuth) return alert("សូមភ្ជាប់អ៊ីនធឺណិត ឬចុច Skip!");
+      const name = document.getElementById('reg-name').value.trim(), rawId = document.getElementById('reg-identifier').value.trim(), password = document.getElementById('reg-password').value;
+      syncOtpHiddenValue(); const otpCode = document.getElementById('reg-otp-code').value.trim(), btn = document.getElementById('btn-reg-submit');
+      if (!name || !rawId) return alert("សូមបំពេញឈ្មោះ និង អ៊ីម៉ែល/លេខទូរស័ព្ទ!");
+      if (rawId.includes('@')) {
+        if (password.length < 6) return alert("ពាក្យសម្ងាត់យ៉ាងតិច 6 តួ!");
+        btn.innerText = "⏳ កំពុងបង្កើត..."; btn.disabled = true;
+        try {
+          const cred = await fbAuth.createUserWithEmailAndPassword(rawId.toLowerCase(), password);
+          const p = { id: cred.user.uid, name, identifier: rawId, email: rawId.toLowerCase(), role: 'user', createdAt: new Date().toISOString() };
+          authState.user = p; localStorage.setItem('phanna_current_user', JSON.stringify(p)); document.getElementById('auth-overlay').classList.remove('open');
+          if (fbDb) fbDb.collection('users').doc(cred.user.uid).set(p).catch(() => {});
+          alert("✅ បានបង្កើតគណនីជោគជ័យ!");
+        } catch (err) { alert("មានបញ្ហា៖ " + err.message); } finally { btn.innerText = "Create Account / បង្កើតគណនី"; btn.disabled = false; }
+        return;
+      }
+      const phoneE164 = formatCambodiaPhone(rawId);
+      if (!phoneConfirmationResult) {
+        btn.disabled = true;
+        try {
+          if (!recaptchaVerifier) recaptchaVerifier = new firebase.auth.RecaptchaVerifier('recaptcha-container', { size: 'normal' });
+          phoneConfirmationResult = await fbAuth.signInWithPhoneNumber(phoneE164, recaptchaVerifier);
+          document.getElementById('reg-otp-wrap').style.display = 'block'; document.getElementById('reg-password-wrap').style.display = 'none';
+          btn.innerText = "✓ បញ្ជាក់កូដ ៦ ខ្ទង់";
+        } catch (err) { alert("មិនអាចផ្ញើ SMS បានទេ៖ " + err.message); } finally { btn.disabled = false; }
+        return;
+      }
+      try {
+        const res = await phoneConfirmationResult.confirm(otpCode);
+        const p = { id: res.user.uid, name, identifier: phoneE164, phone: phoneE164, role: 'user', createdAt: new Date().toISOString() };
+        authState.user = p; localStorage.setItem('phanna_current_user', JSON.stringify(p)); phoneConfirmationResult = null;
+        document.getElementById('auth-overlay').classList.remove('open');
+        if (fbDb) fbDb.collection('users').doc(res.user.uid).set(p).catch(() => {});
+      } catch (err) { alert("កូដ ៦ ខ្ទង់មិនត្រឹមត្រូវ!"); }
+    }
+    async function handleLoginSubmit() {
+      if (!fbAuth) return alert("សូមភ្ជាប់អ៊ីនធឺណិត ឬចុច Skip!");
+      const rawId = document.getElementById('login-identifier').value.trim(), password = document.getElementById('login-password').value, btn = document.getElementById('btn-login-submit');
+      if (!rawId || !password) return alert("សូមបញ្ចូល Email/លេខទូរស័ព្ទ និងពាក្យសម្ងាត់!");
+      btn.innerText = "⏳ កំពុងចូល..."; btn.disabled = true;
+      try {
+        const cred = await fbAuth.signInWithEmailAndPassword(formatAuthIdentifier(rawId), password);
+        const p = { id: cred.user.uid, name: cred.user.displayName || rawId.split('@')[0], identifier: rawId };
+        authState.user = p; localStorage.setItem('phanna_current_user', JSON.stringify(p)); document.getElementById('auth-overlay').classList.remove('open');
+      } catch (err) { alert("Email ឬ ពាក្យសម្ងាត់មិនត្រឹមត្រូវ!"); } finally { btn.innerText = "Continue / ចូលគណនី"; btn.disabled = false; }
+    }
+    async function logoutAccount() { try { if (fbAuth) await fbAuth.signOut(); } catch (e) {} authState.user = null; localStorage.removeItem('phanna_current_user'); closeSheet(); openAuthOverlay('login'); }
+
+    function triggerTapVibration() { if (appState.vibrateOnTap && navigator.vibrate) try { navigator.vibrate(18); } catch (e) {} }
+    setTimeout(() => { const s = document.getElementById('app-splash-screen'); if (s) { s.classList.add('splash-hide'); setTimeout(() => { s.style.display = 'none'; if (!authState.user) openAuthOverlay('login'); }, 450); } }, 1600);
+    if (window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+    proj4.defs("EPSG:4326", "+proj=longlat +datum=WGS84 +no_defs");
+    proj4.defs("EPSG:32648", "+proj=utm +zone=48 +datum=WGS84 +units=m +no_defs");
+    proj4.defs("EPSG:32649", "+proj=utm +zone=49 +datum=WGS84 +units=m +no_defs");
+
+    const markerColorPalette = [{ name: 'Black', hex: '#18181b' }, { name: 'Blue', hex: '#3b82f6' }, { name: 'Red', hex: '#ef4444' }, { name: 'Green', hex: '#10b981' }, { name: 'Orange', hex: '#f97316' }, { name: 'Yellow', hex: '#eab308' }, { name: 'Purple', hex: '#8b5cf6' }, { name: 'Pink', hex: '#ec4899' }, { name: 'Cyan', hex: '#06b6d4' }, { name: 'White', hex: '#ffffff' }];
+    let appState = {
+      coordMode: localStorage.getItem('coordMode') || 'UTM', themeMode: localStorage.getItem('phanna_theme_mode') || 'day',
+      crosshairColor: localStorage.getItem('phanna_crosshair_color') || '#18181b', selectionColor: localStorage.getItem('phanna_selection_color') || '#3b82f6',
+      navLineColor: localStorage.getItem('phanna_nav_line_color') || '#3b82f6', puckColor: localStorage.getItem('phanna_puck_color') || '#3b82f6',
+      poiDefaultColor: localStorage.getItem('phanna_poi_color') || '#ef4444', vibrateOnTap: localStorage.getItem('phanna_vibrate_tap') !== 'false',
+      activeColorPickerKey: null, pois: JSON.parse(localStorage.getItem('phanna_maps_pois') || '[]'),
+      tracks: JSON.parse(localStorage.getItem('phanna_maps_tracks') || '[]'), isRecording: localStorage.getItem('phanna_is_recording') === 'true',
+      currentTrack: JSON.parse(localStorage.getItem('phanna_active_track') || '[]'), headingLock: true, followGPS: true, hasInitialFix: false,
+      deviceHeading: 0, lockedHeading: 0, measureMode: null, measurePoints: [],
+      pdfTitle: localStorage.getItem('phanna_pdf_title') || "ផែនទី តំបន់កាន់កាប់ដីព្រៃដោយខុសច្បាប់ ភូមិសាស្ត្រខេត្តព្រះវិហារ",
+      pdfLabelPrefix: localStorage.getItem('phanna_pdf_label_prefix') || "ទំហំ",
+      basemapIndex: 0, customMaps: [], selectedMapDetailId: null, previewZoom: 1, editingGcpCorner: null, helpOpen: false
+    };
+    let currentPos = { lat: 13.747838, lng: 105.350399, alt: 0, acc: 0 }, wakeLock = null, measureDragMarkers = [], poiMarkers = [], activeTab = null;
+
+    function applyTimeBasedBottomBarTheme() {
+      const bar = document.getElementById('bottom-pill-bar'); if (!bar) return;
+      const h = new Date().getHours();
+      bar.classList.toggle('night-mode', appState.themeMode === 'night' || (appState.themeMode === 'auto' && (h >= 18 || h < 6)));
+    }
+    applyTimeBasedBottomBarTheme();
+
+    const basemapStyles = [
+      { tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"] },
+      { tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"] },
+      { tiles: ["https://a.tile.opentopomap.org/{z}/{x}/{y}.png"] }
+    ];
+    const map = new maplibregl.Map({
+      container: 'map', preserveDrawingBuffer: true,
+      style: { version: 8, sources: { basemap: { type: 'raster', tiles: basemapStyles[0].tiles, tileSize: 256, maxzoom: 18 } }, layers: [{ id: 'basemap-layer', type: 'raster', source: 'basemap' }] },
+      center: [currentPos.lng, currentPos.lat], zoom: 15, maxZoom: 23
+    });
+
+    function renderCrosshairSVG(color) {
+      const out = color.toLowerCase() === '#ffffff' ? '#18181b' : '#ffffff';
+      document.getElementById('center-crosshair-box').innerHTML = `<svg width="48" height="48" viewBox="0 0 44 44"><path d="M22 4 V10 M22 34 V40 M4 22 H10 M34 22 H40" stroke="${out}" stroke-width="5"/><circle cx="22" cy="22" r="12" fill="none" stroke="${out}" stroke-width="5"/><path d="M22 4 V10 M22 34 V40 M4 22 H10 M34 22 H40" stroke="${color}" stroke-width="2.5"/><circle cx="22" cy="22" r="12" fill="none" stroke="${color}" stroke-width="2.5"/><circle cx="22" cy="22" r="2.2" fill="${color}"/></svg>`;
+    }
+    renderCrosshairSVG(appState.crosshairColor);
+
+    const puckWrapper = document.createElement('div'); puckWrapper.className = 'user-gps-wrapper';
+    const puckRotator = document.createElement('div'); puckRotator.className = 'user-gps-rotator'; puckWrapper.appendChild(puckRotator);
+    function renderUserPuckSVG(color) {
+      puckRotator.innerHTML = `<svg width="50" height="50" viewBox="0 0 44 44"><circle cx="22" cy="22" r="19" fill="${color}" fill-opacity="0.22"/><path d="M22 3 L32 22 C32 27.5 27.5 32 22 32 C16.5 32 12 27.5 12 22 Z" fill="#fff"/><circle cx="22" cy="22" r="8" fill="${color}"/></svg>`;
+    }
+    renderUserPuckSVG(appState.puckColor);
+    const userMarker = new maplibregl.Marker({ element: puckWrapper, anchor: 'center' }).setLngLat([currentPos.lng, currentPos.lat]).addTo(map);
+
+    function openCustomMapsDB() { return new Promise((res, rej) => { const r = indexedDB.open('PhannaCustomMapsDB', 1); r.onupgradeneeded = e => { if (!e.target.result.objectStoreNames.contains('maps')) e.target.result.createObjectStore('maps', { keyPath: 'id' }); }; r.onsuccess = e => res(e.target.result); r.onerror = e => rej(e.target.error); }); }
+    async function loadCustomMapsFromDB() { try { const db = await openCustomMapsDB(); return await new Promise(res => { const rq = db.transaction('maps', 'readonly').objectStore('maps').getAll(); rq.onsuccess = () => res(rq.result || []); rq.onerror = () => res([]); }); } catch (e) { return []; } }
+    async function saveCustomMapToDB(item) { const db = await openCustomMapsDB(); return new Promise(res => { const tx = db.transaction('maps', 'readwrite'); tx.objectStore('maps').put(item); tx.oncomplete = res; }); }
+    async function deleteCustomMapFromDB(id) { const db = await openCustomMapsDB(); return new Promise(res => { const tx = db.transaction('maps', 'readwrite'); tx.objectStore('maps').delete(id); tx.oncomplete = res; }); }
+
+    map.on('load', async () => {
+      map.addSource('saved-tracks', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+      map.addLayer({ id: 'saved-tracks-layer', type: 'line', source: 'saved-tracks', paint: { 'line-color': appState.navLineColor, 'line-width': 4.5 } });
+      map.addSource('active-track', { type: 'geojson', data: { type: 'Feature', geometry: { type: 'LineString', coordinates: [] } } });
+      map.addLayer({ id: 'active-track-layer', type: 'line', source: 'active-track', paint: { 'line-color': appState.navLineColor, 'line-width': 4.5 } });
+      map.addSource('measure-poly-source', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+      map.addLayer({ id: 'measure-poly-fill', type: 'fill', source: 'measure-poly-source', paint: { 'fill-color': appState.selectionColor, 'fill-opacity': 0.35 } });
+      map.addSource('measure-line-source', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+      map.addLayer({ id: 'measure-line-layer', type: 'line', source: 'measure-line-source', paint: { 'line-color': appState.selectionColor, 'line-width': 3.5 } });
+      map.addSource('custom-vector', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+      map.addLayer({ id: 'custom-vector-layer', type: 'line', source: 'custom-vector', paint: { 'line-color': '#38bdf8', 'line-width': 3 } });
+      renderSavedData();
+      appState.customMaps = await loadCustomMapsFromDB();
+      syncAllCustomMapLayers(false);
+    });
+
+    map.on('dragstart', () => { if (appState.followGPS) { appState.followGPS = false; document.getElementById('btn-locate').classList.remove('primary-active'); } });
+    map.on('rotate', () => { const b = Math.round((map.getBearing() + 360) % 360); document.getElementById('compass-dial').style.transform = `rotate(${-b}deg)`; document.getElementById('heading-readout').innerText = `${b}°`; });
+    map.on('move', () => { const c = map.getCenter(); updateHUD(c.lat, c.lng, currentPos.acc, currentPos.alt); });
+
+    function toUTM48N(lat, lng) { const [e, n] = proj4("EPSG:4326", "EPSG:32648", [lng, lat]); return { e: Math.round(e), n: Math.round(n) }; }
+    function fromUTM48N(e, n) { const [lng, lat] = proj4("EPSG:32648", "EPSG:4326", [parseFloat(e), parseFloat(n)]); return { lat, lng }; }
+    function updateHUD(lat, lng, acc = 0, alt = 0) {
+      if (appState.coordMode === 'UTM') { const u = toUTM48N(lat, lng); document.getElementById('coord-system-label').innerText = "ប្រព័ន្ធនិយាមកា UTM ZONE 48N (WGS84)"; document.getElementById('coord-display').innerText = `E: ${u.e}  |  N: ${u.n}`; }
+      else { document.getElementById('coord-system-label').innerText = "ប្រព័ន្ធនិយាមកា WGS84 (LAT / LON)"; document.getElementById('coord-display').innerText = `${lat.toFixed(6)}, ${lng.toFixed(6)}`; }
+      document.getElementById('accuracy-display').innerText = `លម្អៀង (Accuracy): ±${Math.round(acc)} m`;
+      document.getElementById('elevation-display').innerText = `កម្ពស់ (Elevation): ${alt ? Math.round(alt) + ' m' : '--'}`;
+    }
+    function getDistanceMeters(a, b, c, d) { const R = 6371e3, p1 = a * Math.PI / 180, p2 = c * Math.PI / 180, dp = (c - a) * Math.PI / 180, dl = (d - b) * Math.PI / 180, x = Math.sin(dp / 2) ** 2 + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) ** 2; return R * 2 * Math.atan2(Math.sqrt(x), Math.sqrt(1 - x)); }
+    function calculateUTMAreaSqMeters(arr) { if (arr.length < 3) return 0; const u = arr.map(([ln, lt]) => proj4("EPSG:4326", "EPSG:32648", [ln, lt])); let a = 0; for (let i = 0; i < u.length; i++) { const j = (i + 1) % u.length; a += u[i][0] * u[j][1] - u[j][0] * u[i][1]; } return Math.abs(a) / 2; }
+
+    if ("geolocation" in navigator) {
+      navigator.geolocation.watchPosition(pos => {
+        const { latitude, longitude, accuracy, altitude } = pos.coords;
+        currentPos = { lat: latitude, lng: longitude, acc: accuracy, alt: altitude };
+        document.getElementById('gps-status').innerHTML = `GPS ល្អ<br><span style="font-size:8px;opacity:0.85;">GPS Active</span>`;
+        userMarker.setLngLat([longitude, latitude]);
+        if (appState.followGPS) { if (!appState.hasInitialFix) { appState.hasInitialFix = true; map.jumpTo({ center: [longitude, latitude], zoom: 16 }); } else map.easeTo({ center: [longitude, latitude], duration: 300 }); updateHUD(latitude, longitude, accuracy, altitude); }
+        if (appState.isRecording && accuracy <= 35) {
+          document.getElementById('track-live-indicator').style.display = 'inline';
+          const last = appState.currentTrack[appState.currentTrack.length - 1];
+          if (!last || getDistanceMeters(last[0], last[1], latitude, longitude) >= 4) {
+            appState.currentTrack.push([latitude, longitude, Date.now()]); localStorage.setItem('phanna_active_track', JSON.stringify(appState.currentTrack));
+            if (map.getSource('active-track')) map.getSource('active-track').setData({ type: 'Feature', geometry: { type: 'LineString', coordinates: appState.currentTrack.map(p => [p[1], p[0]]) } });
+          }
+        }
+      }, () => { document.getElementById('gps-status').innerHTML = `រង់ចាំ GPS<br><span style="font-size:8px;">Searching</span>`; }, { enableHighAccuracy: true, maximumAge: 0, timeout: 10000 });
+    }
+
+    map.on('click', e => {
+      if (appState.measureMode) { triggerTapVibration(); appState.measurePoints.push([e.lngLat.lng, e.lngLat.lat]); updateMeasureGraphicsAndText(true); }
+      else if (activeTab === 'pois') {
+        triggerTapVibration(); const ni = document.getElementById('new-poi-name');
+        const name = ni && ni.value.trim() ? ni.value.trim() : `ចំណុចទី ${appState.pois.length + 1}`;
+        const u = toUTM48N(e.lngLat.lat, e.lngLat.lng);
+        appState.pois.push({ id: Date.now(), name, color: appState.poiDefaultColor, lat: e.lngLat.lat, lng: e.lngLat.lng, utmE: u.e, utmN: u.n, time: new Date().toLocaleString('km-KH') });
+        saveData(); renderSavedData(); openSheet('pois');
+      }
+    });
+
+    function clearMeasureDragMarkers() { measureDragMarkers.forEach(m => m.remove()); measureDragMarkers = []; }
+    function syncMeasureDragMarkers() {
+      clearMeasureDragMarkers(); if (!appState.measureMode) return;
+      appState.measurePoints.forEach((pt, idx) => {
+        const el = document.createElement('div'); el.className = 'measure-drag-dot';
+        const mk = new maplibregl.Marker({ element: el, draggable: true }).setLngLat(pt).addTo(map);
+        mk.on('drag', () => { const ll = mk.getLngLat(); appState.measurePoints[idx] = [ll.lng, ll.lat]; updateMeasureGraphicsAndText(false); });
+        measureDragMarkers.push(mk);
+      });
+    }
+    function startMeasure(mode) { appState.measureMode = mode; document.getElementById('measure-banner').style.display = 'flex'; updateMeasureGraphicsAndText(true); }
+    function undoMeasurePoint() { triggerTapVibration(); if (appState.measurePoints.length) { appState.measurePoints.pop(); updateMeasureGraphicsAndText(true); } }
+    function clearMeasure() { triggerTapVibration(); appState.measurePoints = []; updateMeasureGraphicsAndText(true); }
+    function stopMeasure() { triggerTapVibration(); appState.measureMode = null; appState.measurePoints = []; clearMeasureDragMarkers(); updateMeasureGraphicsAndText(false); document.getElementById('measure-banner').style.display = 'none'; }
+    function updateMeasureGraphicsAndText(rebuild = true) {
+      const pts = appState.measurePoints, res = document.getElementById('measure-result'), pb = document.getElementById('btn-export-land-pdf'), jb = document.getElementById('btn-export-land-jpeg');
+      if (rebuild) syncMeasureDragMarkers();
+      if (appState.measureMode === 'area') {
+        const cl = pts.length >= 3 ? [...pts, pts[0]] : pts;
+        if (map.getSource('measure-line-source')) map.getSource('measure-line-source').setData({ type: 'FeatureCollection', features: cl.length >= 2 ? [{ type: 'Feature', geometry: { type: 'LineString', coordinates: cl } }] : [] });
+        if (map.getSource('measure-poly-source')) map.getSource('measure-poly-source').setData({ type: 'FeatureCollection', features: pts.length >= 3 ? [{ type: 'Feature', geometry: { type: 'Polygon', coordinates: [cl] } }] : [] });
+        if (pts.length < 3) { pb.style.display = jb.style.display = 'none'; res.innerHTML = `វាស់ទំហំដី៖ ចុចលើផែនទី (${pts.length}/3 ចំណុច)`; }
+        else { pb.style.display = jb.style.display = 'inline-flex'; const sq = calculateUTMAreaSqMeters(pts); res.innerHTML = `ទំហំដី៖ <span style="color:#34d399;font-weight:900;">${(sq / 10000).toFixed(2)} ហ.ត</span> (${Math.round(sq).toLocaleString()} m²)`; }
+      } else if (appState.measureMode === 'distance') {
+        pb.style.display = jb.style.display = 'none';
+        if (map.getSource('measure-line-source')) map.getSource('measure-line-source').setData({ type: 'FeatureCollection', features: pts.length >= 2 ? [{ type: 'Feature', geometry: { type: 'LineString', coordinates: pts } }] : [] });
+        let d = 0; for (let i = 1; i < pts.length; i++) d += getDistanceMeters(pts[i - 1][1], pts[i - 1][0], pts[i][1], pts[i][0]);
+        res.innerHTML = `ចម្ងាយផ្លូវសរុប៖ <span style="color:#34d399;font-weight:900;">${d >= 1000 ? (d / 1000).toFixed(2) + ' km' : Math.round(d) + ' m'}</span>`;
+      }
+    }
+
+    function toggleHeadingLock() { triggerTapVibration(); appState.headingLock = !appState.headingLock; document.getElementById('btn-heading-lock').classList.toggle('heading-active', appState.headingLock); }
+    function resetNorth() { triggerTapVibration(); appState.headingLock = false; document.getElementById('btn-heading-lock').classList.remove('heading-active'); map.easeTo({ bearing: 0, pitch: 0, duration: 300 }); }
+    function cycleBasemap() { triggerTapVibration(); appState.basemapIndex = (appState.basemapIndex + 1) % basemapStyles.length; map.getSource('basemap').setTiles(basemapStyles[appState.basemapIndex].tiles); }
+    function locateUser() { triggerTapVibration(); appState.followGPS = true; document.getElementById('btn-locate').classList.add('primary-active'); map.flyTo({ center: [currentPos.lng, currentPos.lat], zoom: Math.max(map.getZoom(), 16) }); }
+    function selectNav(tab) {
+      triggerTapVibration(); const s = document.getElementById('bottom-sheet');
+      document.querySelectorAll('.nav-circle-btn').forEach(el => el.classList.remove('active'));
+      if (activeTab === tab && s.classList.contains('open')) { closeSheet(); activeTab = null; }
+      else { document.getElementById(`nav-${tab}`).classList.add('active'); activeTab = tab; openSheet(tab); }
+    }
+    function closeSheet() { document.getElementById('bottom-sheet').classList.remove('open'); document.querySelectorAll('.nav-circle-btn').forEach(el => el.classList.remove('active')); activeTab = null; }
+    function openSheet(type) {
+      const sheet = document.getElementById('bottom-sheet'), title = document.getElementById('sheet-title'), act = document.getElementById('sheet-header-actions'), content = document.getElementById('sheet-content');
+      act.innerHTML = CLOSE_X_BTN_HTML; sheet.classList.add('open');
+      if (type === 'tracks') {
+        title.innerHTML = `<div>កត់ត្រាផ្លូវល្បាត<span class="sheet-title-en">GPS Tracks</span></div>`;
+        content.innerHTML = `<button class="pill3d-btn ${appState.isRecording ? 'red' : 'green'}" onclick="toggleRecordTrack()"><div class="pill3d-inner"><span class="km">${appState.isRecording ? '⏹ បញ្ឈប់ & រក្សាទុក' : 'Start Tracking / ចាប់ផ្តើមកត់ត្រា'}</span></div></button><button class="pill3d-btn dark" onclick="openSheet('export')"><div class="pill3d-inner"><span class="km">នាំចេញផ្លូវល្បាត (CSV / GeoJSON)</span></div></button>${appState.tracks.map((t, i) => `<div style="display:flex;justify-content:space-between;align-items:center;padding:10px;background:#f8fafc;border-radius:12px;margin-bottom:6px;border:1px solid #e2e8f0;" onclick="zoomToTrack(${i})"><div><b>🛣 ${t.name}</b><br><small>${t.points.length} ចំណុច • ${t.date}</small></div><button onclick="event.stopPropagation();deleteTrack(${i})" class="glossy-red" style="padding:5px 10px;border-radius:99px;">លុប</button></div>`).join('')}`;
+      } else if (type === 'routes') {
+        title.innerHTML = `<div>វាស់ទំហំដី & ចម្ងាយផ្លូវ<span class="sheet-title-en">Area & Distance</span></div>`;
+        content.innerHTML = `<button class="pill3d-btn green" onclick="closeSheet();startMeasure('area');"><div class="pill3d-inner"><span class="km">ចុចវាស់ទំហំដីលើផែនទី (Measure Area)</span></div></button><button class="pill3d-btn green" onclick="closeSheet();startMeasure('distance');"><div class="pill3d-inner"><span class="km">វាស់ចម្ងាយផ្លូវ (Measure Distance)</span></div></button>`;
+      } else if (type === 'pois') {
+        title.innerHTML = `<div>ចំណុចទីតាំង (${appState.pois.length})<span class="sheet-title-en">Saved POIs</span></div>`;
+        content.innerHTML = `<div class="input-group"><label>ឈ្មោះចំណុចថ្មី</label><input type="text" id="new-poi-name" placeholder="ឧ. បង្គោលព្រំប្រទល់..." /></div><button class="btn btn-primary" onclick="dropCustomPOI()">📍 បោះចំណុចនៅចំកណ្តាលកាកបាទ</button>${appState.pois.map((p, i) => `<div style="display:flex;justify-content:space-between;align-items:center;padding:10px;background:#f8fafc;border-radius:12px;margin-bottom:6px;border:1px solid #e2e8f0;" onclick="map.flyTo({center:[${p.lng},${p.lat}],zoom:18});closeSheet();"><div><b>${p.name}</b><br><small>48P ${p.utmE} ${p.utmN}</small></div><button onclick="event.stopPropagation();deletePOI(${i})" class="glossy-red" style="padding:5px 10px;border-radius:99px;">លុប</button></div>`).join('')}`;
+      } else if (type === 'maps') {
+        title.innerHTML = `<div>ផែនទីរបស់ខ្ញុំ (My Maps)<span class="sheet-title-en">Offline GeoPDFs</span></div>`;
+        act.innerHTML = `<button onclick="document.getElementById('hidden-pdf-input').click()" style="background:#047857;color:#fff;border:none;border-radius:999px;padding:6px 12px;font-size:11px;font-weight:700;">+ បញ្ចូល PDF</button>${CLOSE_X_BTN_HTML}`;
+        content.innerHTML = appState.customMaps.length ? appState.customMaps.map(m => `<div style="display:flex;justify-content:space-between;align-items:center;padding:10px;background:#f8fafc;border-radius:12px;margin-bottom:6px;border:1px solid #e2e8f0;" onclick="focusCustomMap('${m.id}')"><div><b>${m.name}</b><br><small>${m.date}</small></div><button onclick="event.stopPropagation();removeCustomMapItem('${m.id}')" class="glossy-red" style="padding:5px 10px;border-radius:99px;">លុប</button></div>`).join('') : `<p style="text-align:center;color:#64748b;">មិនទាន់មានផែនទី GeoPDF ទេ</p>`;
+      } else if (type === 'search') {
+        title.innerHTML = `<div>ស្វែងរកតាមកូអរដោនេ<span class="sheet-title-en">Go To UTM Coordinate</span></div>`;
+        content.innerHTML = `<div class="input-group"><label>Easting (X)</label><input type="number" id="search-e" placeholder="ឧ. 550211" /></div><div class="input-group"><label>Northing (Y)</label><input type="number" id="search-n" placeholder="ឧ. 1520939" /></div><button class="btn btn-primary" onclick="goToUTM()">ទៅកាន់ទីតាំងនេះ</button>`;
+      } else if (type === 'settings') {
+        title.innerHTML = `<div>ការកំណត់<span class="sheet-title-en">Settings & Account</span></div>`;
+        content.innerHTML = `<div class="input-group"><label>ទម្រង់កូអរដោនេ</label><select onchange="changeCoordMode(this.value)"><option value="UTM" ${appState.coordMode === 'UTM' ? 'selected' : ''}>UTM Zone 48N</option><option value="WGS84" ${appState.coordMode === 'WGS84' ? 'selected' : ''}>WGS84 (Lat/Lon)</option></select></div><button class="btn btn-primary" onclick="openProfileOverlay()">👤 មើល Profile របស់ខ្ញុំ</button><button class="btn btn-danger" onclick="logoutAccount()">ចេញពីគណនី (Logout)</button>`;
+      } else if (type === 'export') {
+        title.innerHTML = `<div>នាំចេញទិន្នន័យ<span class="sheet-title-en">Export CSV / GeoJSON</span></div>`;
+        content.innerHTML = `<button class="btn btn-primary" onclick="exportCSV()">📄 ទាញយកជា CSV</button><button class="btn btn-primary" onclick="exportGeoJSON()">🌍 ទាញយកជា GeoJSON</button>`;
+      } else if (type === 'manual_coords') {
+        title.innerHTML = `<button class="back-arrow-btn" onclick="openSheet('routes')">${GREEN_BACK_ARROW_SVG}</button><div>បញ្ចូលនិយាមកា UTM 48N</div>`;
+        content.innerHTML = `<div class="grid-2"><div class="input-group"><label>X (Easting)</label><input type="number" id="man-utm-e" /></div><div class="input-group"><label>Y (Northing)</label><input type="number" id="man-utm-n" /></div></div><button class="btn btn-primary" onclick="addManualUTMPoint()">+ បន្ថែមជ្រុងនេះ</button>`;
+      } else if (type === 'pdf_setup') {
+        title.innerHTML = `<button class="back-arrow-btn" onclick="openSheet('manual_coords')">${GREEN_BACK_ARROW_SVG}</button><div>ចេញប្លង់ PDF / JPEG</div>`;
+        content.innerHTML = `<div class="input-group"><label>ចំណងជើងផែនទី</label><textarea id="pdf-custom-title" rows="2">${appState.pdfTitle}</textarea></div><button class="btn btn-primary" onclick="window.print()">🖨 បោះពុម្ព / រក្សាទុក PDF</button>`;
+      }
+    }
+
+    function addManualUTMPoint() {
+      const e = parseFloat(document.getElementById('man-utm-e').value), n = parseFloat(document.getElementById('man-utm-n').value);
+      if (isNaN(e) || isNaN(n)) return alert("សូមបញ្ចូលលេខ X និង Y ឱ្យត្រឹមត្រូវ!");
+      const { lat, lng } = fromUTM48N(e, n);
+      appState.measureMode = 'area'; appState.measurePoints.push([lng, lat]);
+      document.getElementById('measure-banner').style.display = 'flex'; updateMeasureGraphicsAndText(true);
+      map.flyTo({ center: [lng, lat], zoom: 16 });
+    }
+    function dropCustomPOI() {
+      const c = map.getCenter(), ni = document.getElementById('new-poi-name');
+      const name = ni && ni.value.trim() ? ni.value.trim() : `ចំណុចទី ${appState.pois.length + 1}`, u = toUTM48N(c.lat, c.lng);
+      appState.pois.push({ id: Date.now(), name, color: appState.poiDefaultColor, lat: c.lat, lng: c.lng, utmE: u.e, utmN: u.n, time: new Date().toLocaleString('km-KH') });
+      saveData(); renderSavedData(); openSheet('pois');
+    }
+    function goToUTM() { const e = document.getElementById('search-e').value, n = document.getElementById('search-n').value; if (!e || !n) return alert("សូមបញ្ចូលលេខ X និង Y!"); const { lat, lng } = fromUTM48N(e, n); appState.followGPS = false; map.flyTo({ center: [lng, lat], zoom: 17 }); closeSheet(); }
+    function toggleRecordTrack() {
+      triggerTapVibration();
+      if (!appState.isRecording) { appState.isRecording = true; appState.currentTrack = []; document.getElementById('track-live-indicator').style.display = 'inline'; closeSheet(); }
+      else {
+        appState.isRecording = false; document.getElementById('track-live-indicator').style.display = 'none';
+        if (appState.currentTrack.length >= 2) { appState.tracks.unshift({ id: Date.now(), name: `ផ្លូវល្បាត #${appState.tracks.length + 1}`, date: new Date().toLocaleDateString('km-KH'), points: [...appState.currentTrack] }); saveData(); renderSavedData(); openSheet('tracks'); }
+        else { alert("ចំនួនចំណុចតិចពេក!"); closeSheet(); }
+      }
+    }
+    function changeCoordMode(m) { appState.coordMode = m; localStorage.setItem('coordMode', m); const c = map.getCenter(); updateHUD(c.lat, c.lng, currentPos.acc, currentPos.alt); }
+    function deletePOI(i) { appState.pois.splice(i, 1); saveData(); renderSavedData(); openSheet('pois'); }
+    function deleteTrack(i) { appState.tracks.splice(i, 1); saveData(); renderSavedData(); openSheet('tracks'); }
+    function zoomToTrack(i) { const b = new maplibregl.LngLatBounds(); appState.tracks[i].points.forEach(p => b.extend([p[1], p[0]])); map.fitBounds(b, { padding: 50 }); closeSheet(); }
+    function saveData() { localStorage.setItem('phanna_maps_pois', JSON.stringify(appState.pois)); localStorage.setItem('phanna_maps_tracks', JSON.stringify(appState.tracks)); }
+    function renderSavedData() {
+      poiMarkers.forEach(m => m.remove()); poiMarkers = [];
+      appState.pois.forEach(p => { poiMarkers.push(new maplibregl.Marker({ color: p.color || '#ef4444' }).setLngLat([p.lng, p.lat]).setPopup(new maplibregl.Popup().setHTML(`<b>${p.name}</b><br>48P ${p.utmE} ${p.utmN}`)).addTo(map)); });
+      if (map.getSource('saved-tracks')) map.getSource('saved-tracks').setData({ type: 'FeatureCollection', features: appState.tracks.map(t => ({ type: 'Feature', geometry: { type: 'LineString', coordinates: t.points.map(p => [p[1], p[0]]) } })) });
+    }
+    function syncAllCustomMapLayers() {
+      appState.customMaps.forEach(m => {
+        const s = 'geopdf_src_' + m.id, l = 'geopdf_layer_' + m.id;
+        if (!map.getSource(s)) map.addSource(s, { type: 'image', url: m.imageUrl, coordinates: m.cornersLngLat });
+        if (!map.getLayer(l)) map.addLayer({ id: l, type: 'raster', source: s, paint: { 'raster-opacity': m.opacity ?? 0.85 } }, 'saved-tracks-layer');
+      });
+    }
+    function focusCustomMap(id) { const m = appState.customMaps.find(x => x.id === id); if (!m) return; const b = new maplibregl.LngLatBounds(); m.cornersLngLat.forEach(c => b.extend(c)); map.fitBounds(b, { padding: 35 }); closeSheet(); }
+    async function removeCustomMapItem(id) { if (map.getLayer('geopdf_layer_' + id)) map.removeLayer('geopdf_layer_' + id); if (map.getSource('geopdf_src_' + id)) map.removeSource('geopdf_src_' + id); appState.customMaps = appState.customMaps.filter(x => x.id !== id); await deleteCustomMapFromDB(id); openSheet('maps'); }
+    async function handleMapUpload(e) {
+      const f = e.target.files[0]; if (!f) return; const ext = f.name.split('.').pop().toLowerCase();
+      if (ext === 'kml' || ext === 'geojson' || ext === 'json') {
+        const text = await f.text(), g = ext === 'kml' ? toGeoJSON.kml(new DOMParser().parseFromString(text, 'text/xml')) : JSON.parse(text);
+        map.getSource('custom-vector').setData(g); alert("បានបញ្ចូលស្រទាប់ផែនទីជោគជ័យ!"); closeSheet();
+      } else alert("សូមប្រើឯកសារ .kml, .geojson ឬ .json សម្រាប់បញ្ចូលលើផែនទី!");
+    }
+    function exportCSV() { let csv = "Name,Easting_X,Northing_Y,Lat,Lng\n"; appState.pois.forEach(p => csv += `"${p.name}",${p.utmE},${p.utmN},${p.lat},${p.lng}\n`); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = 'Phanna_Maps_Data.csv'; a.click(); }
+    function exportGeoJSON() { const f = appState.pois.map(p => ({ type: 'Feature', properties: { name: p.name }, geometry: { type: 'Point', coordinates: [p.lng, p.lat] } })); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ type: 'FeatureCollection', features: f })], { type: 'application/json' })); a.download = 'Phanna_Maps_Data.geojson'; a.click(); }
+
+    lucide.createIcons();
+    if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
+  </script>
+</body>
+</html>
