@@ -1,35 +1,27 @@
 {
+  "id": "https://yansophanna168.github.io/Phanna-maps/",
   "name": "Phanna Maps - Offline GPS",
   "short_name": "Phanna Maps",
-  "description": "កម្មវិធីផែនទី Offline GPS, និយាមកា UTM Zone 48N, វាស់ទំហំដី និងបញ្ចូលផែនទី GeoPDF សម្រាប់ការចុះល្បាត និងអភិរក្សព្រៃឈើ។",
-  "id": "/Phanna-maps/",
-  "start_url": "/Phanna-maps/index.html",
-  "scope": "/Phanna-maps/",
+  "description": "កម្មវិធីផែនទី Offline GPS, UTM Zone 48N/48P, វាស់ទំហំដី និងនាំចេញ PDF/JPEG កម្រិតច្បាស់ HD",
+  "start_url": "./index.html",
+  "scope": "./",
   "display": "standalone",
-  "display_override": ["standalone", "fullscreen"],
+  "display_override": ["standalone", "minimal-ui"],
   "orientation": "portrait",
   "background_color": "#ffffff",
   "theme_color": "#047857",
   "lang": "km",
   "dir": "ltr",
-  "categories": ["navigation", "utilities", "maps"],
-  "iarc_rating_id": "e84b072d-71b3-4d3e-86ae-31a8ce4f53b7",
-  "prefer_related_applications": false,
-  "related_applications": [
-    {
-      "platform": "webapp",
-      "url": "https://yansophanna168.github.io/Phanna-maps/manifest.json"
-    }
-  ],
+  "categories": ["navigation", "maps", "utilities"],
   "icons": [
     {
-      "src": "./1797708505626094.png",
+      "src": "./IMG_2322.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "./1797708505626094.png",
+      "src": "./IMG_2322.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
@@ -37,20 +29,19 @@
   ],
   "screenshots": [
     {
-      "src": "./1797708752465308.png",
-      "sizes": "1080x1920",
+      "src": "./screenshot-wide.png",
+      "sizes": "1280x720",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "Phanna Maps Desktop View"
+    },
+    {
+      "src": "./IMG_2322.png",
+      "sizes": "512x512",
       "type": "image/png",
       "form_factor": "narrow",
       "label": "Phanna Maps Mobile View"
     }
   ],
-  "shortcuts": [
-    {
-      "name": "វាស់ទំហំដី",
-      "short_name": "វាស់ដី",
-      "description": "បើកមុខងារវាស់ទំហំដី",
-      "url": "/Phanna-maps/index.html",
-      "icons": [{ "src": "./1797708505626094.png", "sizes": "512x512" }]
-    }
-  ]
+  "prefer_related_applications": false
 }
