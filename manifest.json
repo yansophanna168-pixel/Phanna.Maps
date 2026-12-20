@@ -1,27 +1,36 @@
 {
-  "id": "https://yansophanna168.github.io/Phanna-maps/",
   "name": "Phanna Maps - Offline GPS",
   "short_name": "Phanna Maps",
-  "description": "កម្មវិធីផែនទី Offline GPS, UTM Zone 48N/48P, វាស់ទំហំដី និងនាំចេញ PDF/JPEG កម្រិតច្បាស់ HD",
+  "description": "កម្មវិធីផែនទីក្រៅបណ្តាញ (Offline GPS) ប្រើប្រព័ន្ធនិយាមកា UTM Zone 48N សម្រាប់ល្បាតព្រៃ វាស់ទំហំដី និងបង្ហាញ GeoPDF។",
+  "id": "./index.html",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
-  "display_override": ["standalone", "minimal-ui"],
-  "orientation": "portrait",
+  "display_override": [
+    "window-controls-overlay",
+    "standalone",
+    "minimal-ui"
+  ],
+  "orientation": "portrait-primary",
   "background_color": "#ffffff",
   "theme_color": "#047857",
   "lang": "km",
   "dir": "ltr",
-  "categories": ["navigation", "maps", "utilities"],
+  "categories": [
+    "navigation",
+    "utilities",
+    "travel"
+  ],
+  "prefer_related_applications": false,
   "icons": [
     {
-      "src": "./IMG_2322.png",
+      "src": "./1797735645605731.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "./IMG_2322.png",
+      "src": "./1797735645605731.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
@@ -29,19 +38,26 @@
   ],
   "screenshots": [
     {
-      "src": "./screenshot-wide.png",
-      "sizes": "1280x720",
-      "type": "image/png",
-      "form_factor": "wide",
-      "label": "Phanna Maps Desktop View"
-    },
-    {
-      "src": "./IMG_2322.png",
-      "sizes": "512x512",
+      "src": "./1797735593167824.png",
+      "sizes": "1080x1920",
       "type": "image/png",
       "form_factor": "narrow",
-      "label": "Phanna Maps Mobile View"
+      "label": "Phanna Maps - Offline GPS Splash Screen"
     }
   ],
-  "prefer_related_applications": false
+  "shortcuts": [
+    {
+      "name": "ចាប់ផ្តើមផែនទី (Open Map)",
+      "short_name": "ផែនទី",
+      "description": "បើកផែនទី Offline GPS ភ្លាមៗ",
+      "url": "./index.html",
+      "icons": [
+        {
+          "src": "./1797735645605731.png",
+          "sizes": "512x512",
+          "type": "image/png"
+        }
+      ]
+    }
+  ]
 }
