@@ -2,7 +2,7 @@
 
 **Phanna Maps** គឺជាកម្មវិធីផែនទី **Offline GPS / GIS** (Progressive Web App) ដែលបង្កើតឡើងសម្រាប់ការងារល្បាតព្រៃឈើ ការកំណត់ព្រំប្រទល់ ការវាស់វែងទំហំដី និងការប្រមូលទិន្នន័យនិយាមកា **UTM Zone 48N / 48P (WGS84)** ដោយមិនចាំបាច់មានអ៊ីនធឺណិតពេលចុះដល់ទីតាំងផ្ទាល់។
 
-🌐 **Live Web App:** [https://yansophanna168.github.io/Phanna-maps/](https://yansophanna168.github.io/Phanna-maps/)  
+🌐 **Live Web App:** [https://yansophanna168-pixel.github.io/Phanna.Maps/](https://yansophanna168-pixel.github.io/Phanna.Maps/)  
 📦 **Repository:** `yansophanna168-pixel/Phanna.Maps`  
 👨‍💻 **អ្នកអភិវឌ្ឍ (Author):** យ៉ាន សុផាន់ណា (Yan Sophanna) — មន្ត្រីឧទ្យានុរក្ស ប្រចាំស្នាក់ការត្រពាំងអក ដែនជម្រកសត្វព្រៃព្រៃឡង់ ខេត្តព្រះវិហារ
 
