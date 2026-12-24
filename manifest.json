@@ -6,11 +6,63 @@
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
+  "display_override": [
+    "window-controls-overlay",
+    "standalone",
+    "minimal-ui"
+  ],
   "orientation": "portrait",
+  "dir": "ltr",
+  "lang": "km",
   "background_color": "#ffffff",
   "theme_color": "#047857",
-  "lang": "km",
-  "categories": ["navigation", "utilities"],
+  "categories": [
+    "navigation",
+    "utilities",
+    "maps"
+  ],
+  "iarc_rating_id": "e84b072d-71b3-4d3e-86ae-31a8ce4e53b7",
+  "prefer_related_applications": false,
+  "related_applications": [
+    {
+      "platform": "webapp",
+      "url": "https://yansophanna168-pixel.github.io/Phanna.Maps/manifest.json"
+    }
+  ],
+  "launch_handler": {
+    "client_mode": "focus-existing"
+  },
+  "edge_side_panel": {
+    "preferred_width": 400
+  },
+  "shortcuts": [
+    {
+      "name": "Measure Area",
+      "short_name": "Measure",
+      "description": "Open Phanna Maps to measure land area",
+      "url": "./index.html",
+      "icons": [
+        {
+          "src": "./1797735645605731.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Offline Maps",
+      "short_name": "Maps",
+      "description": "Open saved GeoPDF offline maps",
+      "url": "./index.html",
+      "icons": [
+        {
+          "src": "./1797735645605731.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ],
   "icons": [
     {
       "src": "./1797735645605731.png",
@@ -41,10 +93,10 @@
     },
     {
       "src": "./1797735593167824.png",
-      "sizes": "1080x1920",
+      "sizes": "1280x720",
       "type": "image/png",
       "form_factor": "wide",
-      "label": "Phanna Maps UTM 48N"
+      "label": "Phanna Maps UTM Zone 48N"
     }
   ]
 }
