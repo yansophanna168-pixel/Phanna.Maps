@@ -1,15 +1,22 @@
 {
-  "name": "Phanna Maps",
+  "name": "Phanna Maps - Offline GPS",
   "short_name": "Phanna Maps",
-  "description": "Offline GPS & UTM Zone 48N Field Mapping App",
-  "start_url": "/",
-  "scope": "/",
+  "description": "Offline GPS & UTM Zone 48N Map App for Forest Patrol",
+  "start_url": "./index.html",
+  "scope": "./",
   "display": "standalone",
+  "orientation": "portrait",
   "background_color": "#ffffff",
-  "theme_color": "#1a73e8",
+  "theme_color": "#047857",
   "icons": [
     {
-      "src": "1797708505626094.png",
+      "src": "./1797735645605731.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./1797735645605731.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"
