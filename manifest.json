@@ -1,14 +1,16 @@
 {
+  "id": "phanna-maps-v2027",
   "name": "Phanna Maps - Offline GPS",
   "short_name": "Phanna Maps",
-  "description": "កម្មវិធីផែនទី GPS ក្រៅបណ្តាញ (Offline) សម្រាប់ UTM Zone 48N, វាស់ទំហំដី និង GeoPDF",
+  "description": "Offline GPS, UTM Zone 48N, GeoPDF, KML & Land Measurement App.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
-  "orientation": "portrait",
+  "orientation": "portrait-primary",
   "background_color": "#ffffff",
   "theme_color": "#047857",
   "lang": "km",
+  "categories": ["navigation", "utilities", "productivity"],
   "icons": [
     {
       "src": "./1797735645605731.png",
@@ -21,6 +23,15 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "./1797735593167824.png",
+      "sizes": "1080x1920",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Phanna Maps Offline GPS Interface"
     }
   ]
 }
