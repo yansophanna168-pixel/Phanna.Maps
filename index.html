@@ -631,7 +631,7 @@
     <div class="nav-circle-btn" id="nav-routes" onclick="selectNav('routes')" title="Measure Area"><i data-lucide="pencil-ruler" size="22"></i></div>
     <div class="nav-circle-btn" id="nav-pois" onclick="selectNav('pois')" title="POIs"><i data-lucide="map-pin" size="22"></i></div>
     <div class="nav-circle-btn" id="nav-maps" onclick="selectNav('maps')" title="My Maps"><i data-lucide="map" size="22"></i></div>
-  </div>   <script>
+  </div> <script>
     // === 5-LANGUAGE I18N DICTIONARY (Khmer, English, Lao, Vietnamese, Chinese) ===
     const I18N = {
       km: {
@@ -1253,4 +1253,1025 @@
     let currentPos = savedLastPos && isFinite(savedLastPos.lat) && isFinite(savedLastPos.lng)
       ? { lat: savedLastPos.lat, lng: savedLastPos.lng, alt: savedLastPos.alt || 0, acc: savedLastPos.acc || 0 }
       : { lat: 13.747838, lng: 105.350399, alt: 0, acc: 0 };
-    let wakeLock = null, bgAudioCtx = null, bgAudioNode = null, bgPollTimer = null, measureDragMarkers = []; 
+    let wakeLock = null, bgAudioCtx = null, bgAudioNode = null, bgPollTimer = null, measureDragMarkers = [];   function applyTimeBasedBottomBarTheme() {
+      const bar = document.getElementById('bottom-pill-bar'); if (!bar) return;
+      const h = new Date().getHours();
+      bar.classList.toggle('night-mode', appState.themeMode === 'night' ? true : (appState.themeMode === 'day' ? false : (h >= 18 || h < 6)));
+    }
+    applyTimeBasedBottomBarTheme(); setInterval(applyTimeBasedBottomBarTheme, 60000);
+    function toggleSettingsSection(sec) { triggerTapVibration(); appState.settingsOpenSection = (appState.settingsOpenSection === sec) ? null : sec; openSheet('settings'); }
+    function setLanguage(lang) {
+      triggerTapVibration();
+      appState.lang = lang;
+      localStorage.setItem('phanna_lang', lang);
+      applyStaticLanguage();
+      openSheet('settings');
+    }
+    function setThemeMode(mode) { triggerTapVibration(); appState.themeMode = mode; localStorage.setItem('phanna_theme_mode', mode); applyTimeBasedBottomBarTheme(); openSheet('settings'); }
+
+    /* === SWIPE === */
+    let swipeStartX = 0, swipeStartY = 0, activeSwipedEl = null;
+    function renderSwipeRowHTML({ rowId, mainContentHtml, onCopyFn, onMoveFn, onDeleteFn, onTapMainFn }) {
+      return `
+        <div class="swipe-item-container" id="swipe-box-${rowId}">
+          <div class="swipe-actions-backdrop">
+            <button class="swipe-circle-action" onclick="${onCopyFn}"><div class="swipe-circle-icon" style="background:#0f766e;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></div><span class="swipe-circle-label-km">${t('copy')}</span></button>
+            <button class="swipe-circle-action" onclick="${onMoveFn}"><div class="swipe-circle-icon" style="background:#3730a3;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg></div><span class="swipe-circle-label-km">${t('move')}</span></button>
+            <button class="swipe-circle-action" onclick="${onDeleteFn}"><div class="swipe-circle-icon" style="background:#b91c1c;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg></div><span class="swipe-circle-label-km">${t('delete')}</span></button>
+          </div>
+          <div class="swipe-foreground" ontouchstart="handleSwipeStart(event, this)" ontouchmove="handleSwipeMove(event, this)" ontouchend="handleSwipeEnd(event, this)" onclick="if(this.dataset.swiped === 'true'){ this.style.transform='translateX(0px)'; this.dataset.swiped='false'; return; } ${onTapMainFn}">${mainContentHtml}</div>
+        </div>`;
+    }
+    function handleSwipeStart(e, el) { swipeStartX = e.touches[0].clientX; swipeStartY = e.touches[0].clientY; if (activeSwipedEl && activeSwipedEl !== el) { activeSwipedEl.style.transform = 'translateX(0px)'; activeSwipedEl.dataset.swiped = 'false'; } }
+    function handleSwipeMove(e, el) { const dx = e.touches[0].clientX - swipeStartX, dy = e.touches[0].clientY - swipeStartY; if (Math.abs(dy) > Math.abs(dx)) return; const base = el.dataset.swiped === 'true' ? -186 : 0; el.style.transition = 'none'; el.style.transform = `translateX(${Math.min(0, Math.max(-196, base + dx))}px)`; }
+    function handleSwipeEnd(e, el) { el.style.transition = 'transform 0.22s cubic-bezier(0.22, 1, 0.36, 1)'; const dx = e.changedTouches[0].clientX - swipeStartX, wasOpen = el.dataset.swiped === 'true'; if ((!wasOpen && dx < -45) || (wasOpen && dx < 35)) { el.style.transform = 'translateX(-186px)'; el.dataset.swiped = 'true'; activeSwipedEl = el; } else { el.style.transform = 'translateX(0px)'; el.dataset.swiped = 'false'; if (activeSwipedEl === el) activeSwipedEl = null; } }
+
+    /* === BG RECORDING (iOS + Android) === */
+    function startBackgroundKeepAlive() {
+      try {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC && !bgAudioCtx) { bgAudioCtx = new AC(); const buf = bgAudioCtx.createBuffer(1, bgAudioCtx.sampleRate * 2, bgAudioCtx.sampleRate); bgAudioNode = bgAudioCtx.createBufferSource(); bgAudioNode.buffer = buf; bgAudioNode.loop = true; const g = bgAudioCtx.createGain(); g.gain.value = 0.0001; bgAudioNode.connect(g); g.connect(bgAudioCtx.destination); bgAudioNode.start(); }
+        else if (bgAudioCtx && bgAudioCtx.state === 'suspended') bgAudioCtx.resume();
+      } catch (e) {}
+      if (bgPollTimer) clearInterval(bgPollTimer);
+      bgPollTimer = setInterval(() => { if (!appState.isRecording) return; navigator.geolocation.getCurrentPosition(pos => handleIncomingGPSPosition(pos), () => {}, { enableHighAccuracy: true, maximumAge: 0, timeout: 8000 }); }, 2000);
+    }
+    function stopBackgroundKeepAlive() {
+      if (bgPollTimer) { clearInterval(bgPollTimer); bgPollTimer = null; }
+      if (bgAudioNode) { try { bgAudioNode.stop(); } catch (e) {} bgAudioNode = null; }
+      if (bgAudioCtx) { try { bgAudioCtx.close(); } catch (e) {} bgAudioCtx = null; }
+    }
+
+    /* === INDEXED DB (Offline Maps Storage) === */
+    function openCustomMapsDB() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open('PhannaCustomMapsDB', 1);
+        req.onupgradeneeded = e => { if (!e.target.result.objectStoreNames.contains('maps')) e.target.result.createObjectStore('maps', { keyPath: 'id' }); };
+        req.onsuccess = e => resolve(e.target.result);
+        req.onerror = e => reject(e.target.error);
+      });
+    }
+    async function loadCustomMapsFromDB() { try { const db = await openCustomMapsDB(); return await new Promise(res => { const r = db.transaction('maps', 'readonly').objectStore('maps').getAll(); r.onsuccess = () => res(r.result || []); r.onerror = () => res([]); }); } catch (e) { return []; } }
+    async function saveCustomMapToDB(item) { const db = await openCustomMapsDB(); return new Promise((res, rej) => { const tx = db.transaction('maps', 'readwrite'); tx.objectStore('maps').put(item); tx.oncomplete = () => res(); tx.onerror = e => rej(e.target.error); }); }
+    async function deleteCustomMapFromDB(id) { const db = await openCustomMapsDB(); return new Promise(res => { const tx = db.transaction('maps', 'readwrite'); tx.objectStore('maps').delete(id); tx.oncomplete = () => res(); }); }
+
+    /* === MAP === */
+    const basemapStyles = [
+      { name: "Satellite", tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"] },
+      { name: "OSM", tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"] },
+      { name: "Topo", tiles: ["https://a.tile.opentopomap.org/{z}/{x}/{y}.png"] }
+    ];
+    const map = new maplibregl.Map({
+      container: 'map', preserveDrawingBuffer: true,
+      style: { version: 8, sources: { basemap: { type: 'raster', tiles: basemapStyles[0].tiles, tileSize: 256, maxzoom: 18 } }, layers: [{ id: 'basemap-layer', type: 'raster', source: 'basemap', minzoom: 0, maxzoom: 24 }] },
+      center: [currentPos.lng, currentPos.lat], zoom: savedLastPos ? 16 : 15, maxZoom: 23, bearing: 0, pitch: 0, dragRotate: true, touchZoomRotate: true
+    });
+    map.addControl(new maplibregl.ScaleControl({ maxWidth: 100, unit: 'metric' }), 'bottom-left');
+
+    function renderCrosshairSVG(color) {
+      const outline = color.toLowerCase() === '#ffffff' ? '#18181b' : '#ffffff';
+      document.getElementById('center-crosshair-box').innerHTML = `<svg width="46" height="46" viewBox="0 0 44 44" style="filter:drop-shadow(0 1px 4px rgba(0,0,0,0.45));"><path d="M20 4 H24 V10.2 A12 12 0 0 1 33.8 20 H40 V24 H33.8 A12 12 0 0 1 24 33.8 V40 H20 V33.8 A12 12 0 0 1 10.2 24 H4 V20 H10.2 A12 12 0 0 1 20 10.2 Z" fill="none" stroke="${outline}" stroke-width="5.5"/><circle cx="22" cy="22" r="12" fill="none" stroke="${outline}" stroke-width="5.5"/><path d="M22 4 V10 M22 34 V40 M4 22 H10 M34 22 H40" stroke="${color}" stroke-width="2.6"/><circle cx="22" cy="22" r="12" fill="none" stroke="${color}" stroke-width="2.6"/><circle cx="22" cy="22" r="3.2" fill="${outline}"/><circle cx="22" cy="22" r="1.6" fill="${color}"/></svg>`;
+    }
+    renderCrosshairSVG(appState.crosshairColor);
+
+    const puckWrapper = document.createElement('div'); puckWrapper.className = 'user-gps-wrapper';
+    const puckRotator = document.createElement('div'); puckRotator.className = 'user-gps-rotator';
+    puckWrapper.appendChild(puckRotator);
+    function renderUserPuckSVG(color) {
+      const outline = color.toLowerCase() === '#ffffff' ? '#18181b' : '#ffffff';
+      puckRotator.innerHTML = `<svg width="52" height="52" viewBox="0 0 44 44" style="filter:drop-shadow(0 2px 6px rgba(0,0,0,0.45));"><circle cx="22" cy="22" r="20" fill="${color}" fill-opacity="0.22" stroke="${color}" stroke-opacity="0.45" stroke-width="1"/><path d="M22 2 C22 2 33 13.5 33 22 C33 28.1 28.1 33 22 33 C15.9 33 11 28.1 11 22 C11 13.5 22 2 22 2 Z" fill="${outline}"/><circle cx="22" cy="22" r="8.2" fill="${color}"/></svg>`;
+    }
+    renderUserPuckSVG(appState.puckColor);
+    const userMarker = new maplibregl.Marker({ element: puckWrapper, anchor: 'center' }).setLngLat([currentPos.lng, currentPos.lat]).addTo(map);
+
+    let compassListenerAttached = false, headingSinHistory = [], headingCosHistory = [];
+    function syncPuckAndCompassUI() {
+      const mb = (map.getBearing() + 360) % 360;
+      updateCompassUI(Math.round(mb));
+      puckRotator.style.transform = `rotate(${Math.round(appState.headingLock ? 0 : ((appState.lockedHeading - mb + 360) % 360))}deg)`;
+    }
+    function startCompassSensor() {
+      if (compassListenerAttached) return;
+      if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+        DeviceOrientationEvent.requestPermission().then(res => { if (res === 'granted') { compassListenerAttached = true; window.addEventListener('deviceorientation', handleDeviceCompass, true); } }).catch(() => {});
+      } else {
+        compassListenerAttached = true;
+        if ('ondeviceorientationabsolute' in window) window.addEventListener('deviceorientationabsolute', handleDeviceCompass, true);
+        window.addEventListener('deviceorientation', handleDeviceCompass, true);
+      }
+    }
+    function handleDeviceCompass(e) {
+      let raw = (e.webkitCompassHeading !== undefined && e.webkitCompassHeading !== null) ? e.webkitCompassHeading : (e.alpha !== null ? (360 - e.alpha) % 360 : null);
+      if (raw === null || isNaN(raw)) return;
+      const rad = raw * Math.PI / 180;
+      headingSinHistory.push(Math.sin(rad)); headingCosHistory.push(Math.cos(rad));
+      if (headingSinHistory.length > 8) { headingSinHistory.shift(); headingCosHistory.shift(); }
+      const avg = ((Math.atan2(headingSinHistory.reduce((a,b)=>a+b,0), headingCosHistory.reduce((a,b)=>a+b,0)) * 180) / Math.PI + 360) % 360;
+      let diff = ((avg - appState.lockedHeading + 540) % 360) - 180;
+      if (Math.abs(diff) < 2.5) return;
+      appState.lockedHeading = (appState.lockedHeading + diff * 0.4 + 360) % 360;
+      if (appState.headingLock) map.setBearing(Math.round(appState.lockedHeading));
+      syncPuckAndCompassUI();
+    }
+    document.body.addEventListener('touchstart', startCompassSensor, { once: true }); setTimeout(startCompassSensor, 600);
+
+    function applyDisplayColor(key, hex) {
+      triggerTapVibration();
+      if (key === 'crosshair') { appState.crosshairColor = hex; localStorage.setItem('phanna_crosshair_color', hex); renderCrosshairSVG(hex); }
+      else if (key === 'selection') { appState.selectionColor = hex; localStorage.setItem('phanna_selection_color', hex); document.documentElement.style.setProperty('--selection-color', hex); if (map.getLayer('measure-poly-fill')) map.setPaintProperty('measure-poly-fill', 'fill-color', hex); if (map.getLayer('measure-line-layer')) map.setPaintProperty('measure-line-layer', 'line-color', hex); }
+      else if (key === 'navline') { appState.navLineColor = hex; localStorage.setItem('phanna_nav_line_color', hex); if (map.getLayer('active-track-layer')) map.setPaintProperty('active-track-layer', 'line-color', hex); if (map.getLayer('saved-tracks-layer')) map.setPaintProperty('saved-tracks-layer', 'line-color', hex); }
+      else if (key === 'puck') { appState.puckColor = hex; localStorage.setItem('phanna_puck_color', hex); renderUserPuckSVG(hex); }
+      else if (key === 'poi') { appState.poiDefaultColor = hex; localStorage.setItem('phanna_poi_color', hex); openSheet('pois'); return; }
+      openSheet('display');
+    }
+    function createPOIPinElement(color) {
+      const el = document.createElement('div'); el.className = 'poi-pin-wrapper';
+      el.innerHTML = `<svg width="32" height="42" viewBox="0 0 36 46"><ellipse cx="18" cy="41.5" rx="6" ry="2.6" fill="rgba(0,0,0,0.35)"/><rect x="16.2" y="21" width="3.6" height="20" rx="1.8" fill="#e2e8f0" stroke="#94a3b8" stroke-width="0.7"/><circle cx="18" cy="13.5" r="10.5" fill="${color}" stroke="rgba(0,0,0,0.22)" stroke-width="0.9"/><circle cx="14.2" cy="10.2" r="2.6" fill="#fff" fill-opacity="0.9"/></svg>`;
+      return el;
+    }
+    function changePOIDefaultColor(hex) { applyDisplayColor('poi', hex); }
+
+    let poiMarkers = [];
+    map.on('load', async () => {
+      document.documentElement.style.setProperty('--selection-color', appState.selectionColor);
+      map.addSource('saved-tracks', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+      map.addLayer({ id: 'saved-tracks-layer', type: 'line', source: 'saved-tracks', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': appState.navLineColor, 'line-width': 4.5, 'line-opacity': 0.92 } });
+      map.addSource('active-track', { type: 'geojson', data: { type: 'Feature', geometry: { type: 'LineString', coordinates: [] } } });
+      map.addLayer({ id: 'active-track-layer', type: 'line', source: 'active-track', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': appState.navLineColor, 'line-width': 4.5, 'line-opacity': 0.95 } });
+      map.addSource('measure-poly-source', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+      map.addLayer({ id: 'measure-poly-fill', type: 'fill', source: 'measure-poly-source', paint: { 'fill-color': appState.selectionColor, 'fill-opacity': 0.35 } });
+      map.addSource('measure-line-source', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+      map.addLayer({ id: 'measure-line-layer', type: 'line', source: 'measure-line-source', paint: { 'line-color': appState.selectionColor, 'line-width': 3.5 } });
+      map.addSource('measure-points-source', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+      map.addLayer({ id: 'measure-points-layer', type: 'circle', source: 'measure-points-source', paint: { 'circle-radius': 4, 'circle-color': appState.selectionColor, 'circle-opacity': 0 } });
+      map.addSource('custom-vector', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+      map.addLayer({ id: 'custom-vector-layer', type: 'line', source: 'custom-vector', paint: { 'line-color': '#38bdf8', 'line-width': 3 } });
+
+      renderSavedData();
+      if (appState.isRecording) {
+        document.getElementById('track-live-indicator').style.display = 'inline';
+        if (appState.currentTrack.length > 0 && map.getSource('active-track')) map.getSource('active-track').setData({ type: 'Feature', geometry: { type: 'LineString', coordinates: smoothCoordinates(appState.currentTrack) } });
+      }
+      appState.customMaps = await loadCustomMapsFromDB();
+      syncAllCustomMapLayers(false);
+      requestImmediateGPSFix();
+    });
+
+    map.on('dragstart', () => { if (appState.followGPS) { appState.followGPS = false; document.getElementById('btn-locate').classList.remove('primary-active'); } });
+    map.on('rotate', syncPuckAndCompassUI);
+    function updateCompassUI(deg) { document.getElementById('compass-dial').style.transform = `rotate(${-deg}deg)`; const dirs = ["N","NE","E","SE","S","SW","W","NW"]; document.getElementById('heading-readout').innerText = `${deg}° ${dirs[Math.round(deg / 45) % 8]}`; }
+    function toggleHeadingLock() { triggerTapVibration(); startCompassSensor(); appState.headingLock = !appState.headingLock; document.getElementById('btn-heading-lock').classList.toggle('heading-active', appState.headingLock); if (appState.headingLock) map.setBearing(Math.round(appState.lockedHeading)); syncPuckAndCompassUI(); }
+    function resetNorth() { triggerTapVibration(); appState.headingLock = false; document.getElementById('btn-heading-lock').classList.remove('heading-active'); map.easeTo({ bearing: 0, pitch: 0, duration: 300 }); syncPuckAndCompassUI(); }
+
+    function toUTM48N(lat, lng) { const [e, n] = proj4("EPSG:4326", "EPSG:32648", [lng, lat]); return { e: Math.round(e), n: Math.round(n) }; }
+    function fromUTM48N(e, n) { const [lng, lat] = proj4("EPSG:32648", "EPSG:4326", [parseFloat(e), parseFloat(n)]); return { lat, lng }; }
+
+    function updateHUD(lat, lng, acc = 0, alt = 0) {
+      const sys = document.getElementById('coord-system-label'), disp = document.getElementById('coord-display');
+      if (appState.coordMode === 'UTM') { sys.innerText = "UTM ZONE 48N (WGS84)"; const u = toUTM48N(lat, lng); disp.innerText = `E: ${u.e}  |  N: ${u.n}`; }
+      else { sys.innerText = "WGS84 (LAT / LON)"; disp.innerText = `${lat.toFixed(6)}, ${lng.toFixed(6)}`; }
+      document.getElementById('accuracy-display').innerText = `${t('accuracy')}: ±${Math.round(acc)} m`;
+      document.getElementById('elevation-display').innerText = `${t('elevation')}: ${alt ? Math.round(alt) + ' m' : '--'}`;
+    }
+
+    // === TRACK SMOOTHING ===
+    function cleanRawTrackPoints(pts) {
+      if (!pts || pts.length < 2) return pts || [];
+      const out = [pts[0]];
+      for (let i = 1; i < pts.length; i++) {
+        const prev = out[out.length - 1], curr = pts[i];
+        const d = getDistanceMeters(prev[0], prev[1], curr[0], curr[1]);
+        const dt = (curr[2] && prev[2]) ? Math.max(0.8, (curr[2] - prev[2]) / 1000) : 3;
+        if (d > 280 && dt < 18) continue;
+        if (d / dt > 42 && d > 90) continue;
+        out.push(curr);
+      }
+      return out;
+    }
+    function smoothCoordinates(raw) {
+      const pts = cleanRawTrackPoints(raw);
+      if (!pts || pts.length < 3) return (pts || []).map(p => [p[1], p[0]]);
+      const filt = [pts[0]];
+      for (let i = 1; i < pts.length - 1; i++) {
+        if (getDistanceMeters(filt[filt.length - 1][0], filt[filt.length - 1][1], pts[i][0], pts[i][1]) >= 2.2) filt.push(pts[i]);
+      }
+      filt.push(pts[pts.length - 1]);
+      if (filt.length < 3) return filt.map(p => [p[1], p[0]]);
+      let coords = filt.map(p => [p[1], p[0]]);
+      for (let it = 0; it < 2; it++) {
+        const sm = [coords[0]];
+        for (let i = 0; i < coords.length - 1; i++) {
+          const p0 = coords[i], p1 = coords[i + 1];
+          sm.push([0.75*p0[0]+0.25*p1[0], 0.75*p0[1]+0.25*p1[1]], [0.25*p0[0]+0.75*p1[0], 0.25*p0[1]+0.75*p1[1]]);
+        }
+        sm.push(coords[coords.length - 1]); coords = sm;
+      }
+      return coords;
+    }
+    function getDistanceMeters(lat1, lon1, lat2, lon2) {
+      const R = 6371e3, p1 = lat1*Math.PI/180, p2 = lat2*Math.PI/180, dp = (lat2-lat1)*Math.PI/180, dl = (lon2-lon1)*Math.PI/180;
+      const a = Math.sin(dp/2)**2 + Math.cos(p1)*Math.cos(p2)*Math.sin(dl/2)**2;
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+    function calculateUTMAreaSqMeters(arr) {
+      if (arr.length < 3) return 0;
+      const u = arr.map(([lng, lat]) => proj4("EPSG:4326", "EPSG:32648", [lng, lat]));
+      let area = 0; for (let i = 0; i < u.length; i++) { const j = (i + 1) % u.length; area += u[i][0]*u[j][1] - u[j][0]*u[i][1]; }
+      return Math.abs(area) / 2;
+    }
+
+    function handleIncomingGPSPosition(pos) {
+      const { latitude, longitude, accuracy, altitude } = pos.coords;
+      currentPos = { lat: latitude, lng: longitude, acc: accuracy || 0, alt: altitude || 0 };
+      localStorage.setItem('phanna_last_pos', JSON.stringify(currentPos));
+      document.getElementById('gps-status').innerText = t('gps_active');
+      userMarker.setLngLat([longitude, latitude]);
+      if (appState.followGPS) {
+        if (!appState.hasInitialFix) {
+          appState.hasInitialFix = true;
+          map.jumpTo({ center: [longitude, latitude], zoom: 16.5 });
+        } else {
+          map.easeTo({ center: [longitude, latitude], duration: 300 });
+        }
+        updateHUD(latitude, longitude, accuracy, altitude);
+      } else {
+        const c = map.getCenter();
+        updateHUD(c.lat, c.lng, accuracy, altitude);
+      }
+      if (appState.isRecording && (!accuracy || accuracy <= 45)) {
+        document.getElementById('track-live-indicator').style.display = 'inline';
+        const now = Date.now(), last = appState.currentTrack[appState.currentTrack.length - 1];
+        if (!last || getDistanceMeters(last[0], last[1], latitude, longitude) >= 2.2) {
+          appState.currentTrack.push([latitude, longitude, now]);
+          localStorage.setItem('phanna_active_track', JSON.stringify(appState.currentTrack));
+          if (map.getSource('active-track')) map.getSource('active-track').setData({ type: 'Feature', geometry: { type: 'LineString', coordinates: smoothCoordinates(appState.currentTrack) } });
+        }
+      }
+    }
+
+    // Immediate GPS fix for Android on app open (high accuracy first, fallback to fast network/coarse fix)
+    let gpsWatchId = null;
+    function requestImmediateGPSFix() {
+      if (!("geolocation" in navigator)) return;
+      navigator.geolocation.getCurrentPosition(
+        pos => handleIncomingGPSPosition(pos),
+        () => {
+          navigator.geolocation.getCurrentPosition(
+            pos2 => handleIncomingGPSPosition(pos2),
+            () => { document.getElementById('gps-status').innerText = t('gps_waiting'); },
+            { enableHighAccuracy: false, maximumAge: 60000, timeout: 12000 }
+          );
+        },
+        { enableHighAccuracy: true, maximumAge: 10000, timeout: 8000 }
+      );
+      if (gpsWatchId === null) {
+        gpsWatchId = navigator.geolocation.watchPosition(
+          handleIncomingGPSPosition,
+          () => { document.getElementById('gps-status').innerText = t('gps_waiting'); },
+          { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 }
+        );
+      }
+    }
+    requestImmediateGPSFix();
+
+    map.on('move', () => { const c = map.getCenter(); updateHUD(c.lat, c.lng, currentPos.acc, currentPos.alt); });
+
+    map.on('click', e => {
+      if (appState.measureMode) {
+        triggerTapVibration(); appState.measurePoints.push([e.lngLat.lng, e.lngLat.lat]); updateMeasureGraphicsAndText(true);
+      } else if (activeTab === 'pois') {
+        triggerTapVibration();
+        const name = (document.getElementById('new-poi-name')?.value.trim()) || `#${appState.pois.length + 1}`;
+        const u = toUTM48N(e.lngLat.lat, e.lngLat.lng);
+        appState.pois.push({ id: Date.now(), name, color: appState.poiDefaultColor, lat: e.lngLat.lat, lng: e.lngLat.lng, utmE: u.e, utmN: u.n, time: new Date().toLocaleString() });
+        saveData(); renderSavedData(); openSheet('pois');
+      }
+    });
+
+    /* === MEASURE & PASTE UTM === */
+    function clearMeasureDragMarkers() { measureDragMarkers.forEach(m => m.remove()); measureDragMarkers = []; }
+    function syncMeasureDragMarkers() {
+      clearMeasureDragMarkers(); if (!appState.measureMode) return;
+      appState.measurePoints.forEach((pt, idx) => {
+        const el = document.createElement('div'); el.className = 'measure-drag-dot';
+        const marker = new maplibregl.Marker({ element: el, draggable: true }).setLngLat(pt).addTo(map);
+        marker.on('drag', () => { const ll = marker.getLngLat(); appState.measurePoints[idx] = [ll.lng, ll.lat]; updateMeasureGraphicsAndText(false); });
+        marker.on('dragend', () => { triggerTapVibration(); const ll = marker.getLngLat(); appState.measurePoints[idx] = [ll.lng, ll.lat]; updateMeasureGraphicsAndText(false); });
+        measureDragMarkers.push(marker);
+      });
+    }
+    function startMeasure(mode) { appState.measureMode = mode; document.getElementById('measure-banner').style.display = 'flex'; document.getElementById('btn-manual-coords').style.display = (mode === 'area') ? 'inline-flex' : 'none'; updateMeasureGraphicsAndText(true); }
+    function undoMeasurePoint() { triggerTapVibration(); if (appState.measurePoints.length > 0) { appState.measurePoints.pop(); updateMeasureGraphicsAndText(true); } }
+    function clearMeasure() { triggerTapVibration(); appState.measurePoints = []; updateMeasureGraphicsAndText(true); }
+    function stopMeasure() { triggerTapVibration(); appState.measureMode = null; appState.measurePoints = []; clearMeasureDragMarkers(); updateMeasureGraphicsAndText(false); document.getElementById('measure-banner').style.display = 'none'; }
+
+    function addManualUTMPoint() {
+      const e = parseFloat(document.getElementById('man-utm-e').value), n = parseFloat(document.getElementById('man-utm-n').value);
+      if (isNaN(e) || isNaN(n)) return showAppToast("Invalid X / Y");
+      const { lat, lng } = fromUTM48N(e, n);
+      appState.followGPS = false; document.getElementById('btn-locate').classList.remove('primary-active');
+      appState.measureMode = 'area'; appState.measurePoints.push([lng, lat]);
+      document.getElementById('measure-banner').style.display = 'flex';
+      document.getElementById('btn-manual-coords').style.display = 'inline-flex';
+      document.getElementById('man-utm-e').value = ''; document.getElementById('man-utm-n').value = '';
+      updateMeasureGraphicsAndText(true); zoomToMeasurePolygon(); openSheet('manual_coords');
+    }
+    async function pasteUTMFromClipboard() {
+      triggerTapVibration();
+      try { const txt = await navigator.clipboard.readText(); if (txt) document.getElementById('bulk-utm-text').value = txt; else showAppToast(t('toast_no_clip')); }
+      catch (e) { showAppToast(t('toast_paste_manual')); }
+    }
+    function bulkPasteUTMPoints() {
+      triggerTapVibration();
+      const raw = document.getElementById('bulk-utm-text').value.trim();
+      if (!raw) return showAppToast(t('toast_enter_code'));
+      const replaceOld = document.getElementById('bulk-replace-old')?.checked;
+      const newPoints = [];
+      raw.split(/\r?\n/).forEach(line => {
+        const nums = line.match(/\d{6,7}(\.\d+)?/g);
+        if (nums && nums.length >= 2) {
+          let e = parseFloat(nums[0]), n = parseFloat(nums[1]);
+          if (e > 1000000 && n < 1000000) [e, n] = [n, e];
+          if (e >= 100000 && e <= 900000 && n >= 1000000 && n <= 2000000) { const { lat, lng } = fromUTM48N(e, n); newPoints.push([lng, lat]); }
+        }
+      });
+      if (newPoints.length > 0) {
+        if (replaceOld) appState.measurePoints = newPoints; else appState.measurePoints.push(...newPoints);
+        appState.followGPS = false; document.getElementById('btn-locate').classList.remove('primary-active');
+        appState.measureMode = 'area';
+        document.getElementById('measure-banner').style.display = 'flex';
+        document.getElementById('btn-manual-coords').style.display = 'inline-flex';
+        updateMeasureGraphicsAndText(true); zoomToMeasurePolygon();
+        if (appState.measurePoints.length >= 3) closeSheet(); else openSheet('manual_coords');
+      } else showAppToast("No valid UTM coordinates found");
+    }
+    function removeMeasurePointAt(idx) { appState.measurePoints.splice(idx, 1); updateMeasureGraphicsAndText(true); openSheet('manual_coords'); }
+    function zoomToMeasurePolygon() {
+      const pts = appState.measurePoints; if (!pts.length) return;
+      if (pts.length === 1) map.flyTo({ center: pts[0], zoom: 16 });
+      else { const b = new maplibregl.LngLatBounds(); pts.forEach(p => b.extend(p)); map.fitBounds(b, { padding: 70 }); }
+    }
+    function updateMeasureGraphicsAndText(rebuild = true) {
+      const pts = appState.measurePoints, resEl = document.getElementById('measure-result');
+      const pdfBtn = document.getElementById('btn-export-land-pdf'), jpgBtn = document.getElementById('btn-export-land-jpeg');
+      if (rebuild) syncMeasureDragMarkers();
+      if (map.getSource('measure-points-source')) map.getSource('measure-points-source').setData({ type: 'FeatureCollection', features: pts.map(c => ({ type: 'Feature', geometry: { type: 'Point', coordinates: c } })) });
+      if (appState.measureMode === 'area') {
+        const closed = pts.length >= 3 ? [...pts, pts[0]] : pts;
+        if (map.getSource('measure-line-source')) map.getSource('measure-line-source').setData({ type: 'FeatureCollection', features: closed.length >= 2 ? [{ type: 'Feature', geometry: { type: 'LineString', coordinates: closed } }] : [] });
+        if (map.getSource('measure-poly-source')) map.getSource('measure-poly-source').setData({ type: 'FeatureCollection', features: pts.length >= 3 ? [{ type: 'Feature', geometry: { type: 'Polygon', coordinates: [closed] } }] : [] });
+        if (pts.length < 3) { pdfBtn.style.display = 'none'; jpgBtn.style.display = 'none'; resEl.innerHTML = `${t('area_prompt')} (${pts.length}/3 ${t('pts')})`; }
+        else {
+          pdfBtn.style.display = 'inline-flex'; jpgBtn.style.display = 'inline-flex';
+          const sqm = calculateUTMAreaSqMeters(pts), ha = sqm / 10000;
+          let perim = 0; for (let i = 0; i < pts.length; i++) { const nx = pts[(i + 1) % pts.length]; perim += getDistanceMeters(pts[i][1], pts[i][0], nx[1], nx[0]); }
+          resEl.innerHTML = `${t('land_area')}: <span style="color:#34d399; font-size:13px; font-weight:900;">${ha.toFixed(2)} ${t('ha')}</span> (${Math.round(sqm).toLocaleString()} m²)<br><span style="font-size:10px;color:#cbd5e1;">${t('perimeter')}: ${perim >= 1000 ? (perim/1000).toFixed(2)+' km' : Math.round(perim)+' m'}</span>`;
+        }
+      } else if (appState.measureMode === 'distance') {
+        pdfBtn.style.display = 'none'; jpgBtn.style.display = 'none';
+        if (map.getSource('measure-poly-source')) map.getSource('measure-poly-source').setData({ type: 'FeatureCollection', features: [] });
+        if (map.getSource('measure-line-source')) map.getSource('measure-line-source').setData({ type: 'FeatureCollection', features: pts.length >= 2 ? [{ type: 'Feature', geometry: { type: 'LineString', coordinates: pts } }] : [] });
+        let dist = 0; for (let i = 1; i < pts.length; i++) dist += getDistanceMeters(pts[i-1][1], pts[i-1][0], pts[i][1], pts[i][0]);
+        resEl.innerHTML = `${t('total_dist')}: <span style="color:#34d399; font-size:13px; font-weight:900;">${dist >= 1000 ? (dist/1000).toFixed(2)+' km' : Math.round(dist)+' m'}</span>`;
+      }
+    }
+
+    function toKhmerDigits(str) { return String(str).replace(/\d/g, d => ['០','១','២','៣','៤','៥','៦','៧','៨','៩'][d]); }
+
+    function normalizeCornersTLTRBRBL(corners) {
+      if (!Array.isArray(corners) || corners.length !== 4) return corners;
+      const byLatDesc = [...corners].sort((a, b) => b[1] - a[1]);
+      const top2 = byLatDesc.slice(0, 2).sort((a, b) => a[0] - b[0]);
+      const bot2 = byLatDesc.slice(2, 4).sort((a, b) => a[0] - b[0]);
+      return [top2[0], top2[1], bot2[1], bot2[0]];
+    }
+
+    /* === OFFICIAL LAND PLAN PDF/JPEG === */
+    async function buildOfficialLandCanvas(customTitle, labelPrefix, useKhmerDigits, useHatchFill) {
+      const pts = appState.measurePoints; await document.fonts.ready;
+      appState.headingLock = false; appState.followGPS = false;
+      document.getElementById('btn-heading-lock').classList.remove('heading-active');
+      document.getElementById('btn-locate').classList.remove('primary-active');
+      map.jumpTo({ bearing: 0, pitch: 0 });
+      const b = new maplibregl.LngLatBounds(); pts.forEach(p => b.extend(p));
+      map.fitBounds(b, { padding: 140, duration: 0 });
+      await new Promise(r => setTimeout(r, 700));
+      const W = 3508, H = 2480, pageCanvas = document.createElement('canvas'); pageCanvas.width = W; pageCanvas.height = H;
+      const ctx = pageCanvas.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
+      try {
+        const logoImg = new Image(); logoImg.src = './1797735645605731.png';
+        await new Promise(res => { logoImg.onload = res; logoImg.onerror = () => { if (!logoImg.datasetT) { logoImg.datasetT = 1; logoImg.src = './1797735593167824.png'; } else res(); }; setTimeout(res, 600); });
+        if (logoImg.complete && logoImg.naturalWidth > 0) {
+          ctx.save(); ctx.beginPath(); ctx.arc(135, 115, 72, 0, Math.PI * 2); ctx.clip(); ctx.drawImage(logoImg, 63, 43, 144, 144); ctx.restore();
+          ctx.lineWidth = 4; ctx.strokeStyle = '#047857'; ctx.beginPath(); ctx.arc(135, 115, 72, 0, Math.PI * 2); ctx.stroke();
+        }
+      } catch (e) {}
+      ctx.fillStyle = '#0f172a'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      let fs = 52; ctx.font = `bold ${fs}px "Kh Metal Chrieng", "Moul", serif`;
+      while (ctx.measureText(customTitle).width > W - 380 && fs > 28) { fs -= 2; ctx.font = `bold ${fs}px "Kh Metal Chrieng", "Moul", serif`; }
+      ctx.fillText(customTitle, W / 2 + 40, 105);
+      const mapBox = { x: 205, y: 245, w: 3098, h: 2030 }, mapCanvas = map.getCanvas();
+      const srcW = mapCanvas.width, srcH = mapCanvas.height, boxRatio = mapBox.w / mapBox.h;
+      let cropW = srcW, cropH = srcH, cropX = 0, cropY = 0;
+      if (srcW / srcH > boxRatio) { cropW = srcH * boxRatio; cropX = (srcW - cropW) / 2; } else { cropH = srcW / boxRatio; cropY = (srcH - cropH) / 2; }
+      ctx.drawImage(mapCanvas, cropX, cropY, cropW, cropH, mapBox.x, mapBox.y, mapBox.w, mapBox.h);
+      const scaleX = mapBox.w / cropW, scaleY = mapBox.h / cropH, dpr = window.devicePixelRatio || 1;
+      const toBoxXY = ll => { const p = map.project(ll); return { x: mapBox.x + (p.x * dpr - cropX) * scaleX, y: mapBox.y + (p.y * dpr - cropY) * scaleY }; };
+      const boxToLL = (bx, by) => map.unproject([((bx - mapBox.x) / scaleX + cropX) / dpr, ((by - mapBox.y) / scaleY + cropY) / dpr]);
+      const tlLL = boxToLL(mapBox.x, mapBox.y), brLL = boxToLL(mapBox.x + mapBox.w, mapBox.y + mapBox.h);
+      const tlUTM = toUTM48N(tlLL.lat, tlLL.lng), brUTM = toUTM48N(brLL.lat, brLL.lng);
+      const spanE = Math.abs(brUTM.e - tlUTM.e), step = spanE > 15000 ? 5000 : (spanE > 6000 ? 2000 : (spanE > 2500 ? 1000 : 500));
+      ctx.save(); ctx.beginPath(); ctx.rect(mapBox.x, mapBox.y, mapBox.w, mapBox.h); ctx.clip();
+      ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 2;
+      const midLat = (tlLL.lat + brLL.lat) / 2, midLng = (tlLL.lng + brLL.lng) / 2, eTicks = [], nTicks = [];
+      for (let e = Math.ceil(Math.min(tlUTM.e, brUTM.e)/step)*step; e <= Math.floor(Math.max(tlUTM.e, brUTM.e)/step)*step; e += step) {
+        const ll = fromUTM48N(e, toUTM48N(midLat, tlLL.lng).n), pt = toBoxXY([ll.lng, ll.lat]);
+        if (pt.x > mapBox.x + 60 && pt.x < mapBox.x + mapBox.w - 60) { eTicks.push({ e, x: pt.x }); ctx.beginPath(); ctx.moveTo(pt.x, mapBox.y); ctx.lineTo(pt.x, mapBox.y + mapBox.h); ctx.stroke(); }
+      }
+      for (let n = Math.ceil(Math.min(tlUTM.n, brUTM.n)/step)*step; n <= Math.floor(Math.max(tlUTM.n, brUTM.n)/step)*step; n += step) {
+        const ll = fromUTM48N(toUTM48N(tlLL.lat, midLng).e, n), pt = toBoxXY([ll.lng, ll.lat]);
+        if (pt.y > mapBox.y + 60 && pt.y < mapBox.y + mapBox.h - 60) { nTicks.push({ n, y: pt.y }); ctx.beginPath(); ctx.moveTo(mapBox.x, pt.y); ctx.lineTo(mapBox.x + mapBox.w, pt.y); ctx.stroke(); }
+      }
+      const polyPx = pts.map(toBoxXY);
+      ctx.beginPath(); polyPx.forEach((p,i) => i===0 ? ctx.moveTo(p.x,p.y) : ctx.lineTo(p.x,p.y)); ctx.closePath();
+      ctx.fillStyle = useHatchFill ? 'rgba(250,204,21,0.62)' : 'rgba(250,204,21,0.48)'; ctx.fill();
+      if (useHatchFill) { ctx.save(); ctx.clip(); ctx.strokeStyle = 'rgba(30,58,138,0.55)'; ctx.lineWidth = 3.5; for (let d = -H; d < W + H; d += 24) { ctx.beginPath(); ctx.moveTo(d, mapBox.y); ctx.lineTo(d - mapBox.h, mapBox.y + mapBox.h); ctx.stroke(); } ctx.restore(); }
+      ctx.beginPath(); polyPx.forEach((p,i) => i===0 ? ctx.moveTo(p.x,p.y) : ctx.lineTo(p.x,p.y)); ctx.closePath();
+      ctx.lineWidth = 7; ctx.strokeStyle = '#1d4ed8'; ctx.stroke();
+      let sumX = 0, sumY = 0;
+      polyPx.forEach((p, idx) => {
+        sumX += p.x; sumY += p.y;
+        ctx.beginPath(); ctx.arc(p.x, p.y, 10, 0, Math.PI * 2); ctx.fillStyle = '#d946ef'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#fff'; ctx.stroke();
+        ctx.font = 'bold 34px sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
+        ctx.lineWidth = 7; ctx.strokeStyle = '#000'; ctx.strokeText(`${idx+1}`, p.x+14, p.y-8); ctx.fillStyle = '#facc15'; ctx.fillText(`${idx+1}`, p.x+14, p.y-8);
+      });
+      const areaHaNum = (calculateUTMAreaSqMeters(pts) / 10000).toFixed(2);
+      const centerLabel = `${labelPrefix} ${useKhmerDigits ? toKhmerDigits(areaHaNum) : areaHaNum} ហ.ត`;
+      ctx.font = 'bold 48px "Kh Metal Chrieng", "Moul", "Battambang", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.lineWidth = 9; ctx.strokeStyle = '#0f172a'; ctx.strokeText(centerLabel, sumX/polyPx.length, sumY/polyPx.length); ctx.fillStyle = '#facc15'; ctx.fillText(centerLabel, sumX/polyPx.length, sumY/polyPx.length);
+      ctx.restore();
+      ctx.lineWidth = 6; ctx.strokeStyle = '#0f172a'; ctx.strokeRect(mapBox.x, mapBox.y, mapBox.w, mapBox.h);
+      ctx.fillStyle = '#0f172a'; ctx.font = 'bold 28px sans-serif'; ctx.textAlign = 'center';
+      eTicks.forEach(tck => { ctx.beginPath(); ctx.moveTo(tck.x, mapBox.y); ctx.lineTo(tck.x, mapBox.y-16); ctx.stroke(); ctx.fillText(`${tck.e}`, tck.x, mapBox.y-34); ctx.beginPath(); ctx.moveTo(tck.x, mapBox.y+mapBox.h); ctx.lineTo(tck.x, mapBox.y+mapBox.h+16); ctx.stroke(); ctx.fillText(`${tck.e}`, tck.x, mapBox.y+mapBox.h+38); });
+      nTicks.forEach(tck => { ctx.beginPath(); ctx.moveTo(mapBox.x, tck.y); ctx.lineTo(mapBox.x-16, tck.y); ctx.stroke(); ctx.save(); ctx.translate(mapBox.x-36, tck.y); ctx.rotate(-Math.PI/2); ctx.fillText(`${tck.n}`, 0, 0); ctx.restore(); ctx.beginPath(); ctx.moveTo(mapBox.x+mapBox.w, tck.y); ctx.lineTo(mapBox.x+mapBox.w+16, tck.y); ctx.stroke(); ctx.save(); ctx.translate(mapBox.x+mapBox.w+36, tck.y); ctx.rotate(-Math.PI/2); ctx.fillText(`${tck.n}`, 0, 0); ctx.restore(); });
+      const cx = mapBox.x + mapBox.w - 140, cy = mapBox.y + 140, rO = 74, rI = 17;
+      ctx.save(); ctx.translate(cx, cy);
+      ctx.beginPath(); ctx.arc(0, 0, rO+38, 0, Math.PI*2); ctx.fillStyle = 'rgba(255,255,255,0.92)'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#0f172a'; ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, 0, rO-16, 0, Math.PI*2); ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 4; ctx.stroke();
+      for (let i = 0; i < 4; i++) { ctx.save(); ctx.rotate((i*Math.PI)/2 + Math.PI/4); ctx.beginPath(); ctx.moveTo(0, -(rO-18)); ctx.lineTo(8, -10); ctx.lineTo(0,0); ctx.closePath(); ctx.fillStyle = '#0f172a'; ctx.fill(); ctx.restore(); }
+      for (let i = 0; i < 4; i++) { ctx.save(); ctx.rotate((i*Math.PI)/2); ctx.beginPath(); ctx.moveTo(0, -rO); ctx.lineTo(rI, -rI); ctx.lineTo(0,0); ctx.closePath(); ctx.fillStyle = (i===0) ? '#dc2626' : '#0f172a'; ctx.fill(); ctx.beginPath(); ctx.moveTo(0, -rO); ctx.lineTo(-rI, -rI); ctx.lineTo(0,0); ctx.closePath(); ctx.fillStyle = '#fff'; ctx.fill(); ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 2.5; ctx.stroke(); ctx.restore(); }
+      ctx.font = 'bold 28px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#dc2626'; ctx.fillText('N', 0, -rO-20); ctx.fillStyle = '#0f172a'; ctx.fillText('S', 0, rO+21); ctx.fillText('E', rO+20, 0); ctx.fillText('W', -rO-22, 0); ctx.restore();
+      const colW = [95, 210, 225], totalW = 530, rowH = 54, tblH = rowH * (pts.length + 1), tblX = mapBox.x + 26, tblY = mapBox.y + mapBox.h - tblH - 26;
+      ctx.fillStyle = 'rgba(255,255,255,0.96)'; ctx.fillRect(tblX, tblY, totalW, tblH); ctx.fillStyle = '#f1f5f9'; ctx.fillRect(tblX, tblY, totalW, rowH);
+      ctx.lineWidth = 3; ctx.strokeStyle = '#0f172a'; ctx.strokeRect(tblX, tblY, totalW, rowH);
+      ctx.fillStyle = '#0f172a'; ctx.font = 'bold 30px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('ID', tblX+colW[0]/2, tblY+rowH/2); ctx.fillText('X', tblX+colW[0]+colW[1]/2, tblY+rowH/2); ctx.fillText('Y', tblX+colW[0]+colW[1]+colW[2]/2, tblY+rowH/2);
+      pts.forEach((ll, i) => {
+        const u = toUTM48N(ll[1], ll[0]), ry = tblY + rowH*(i+1);
+        ctx.strokeStyle = '#64748b'; ctx.lineWidth = 2; ctx.strokeRect(tblX, ry, colW[0], rowH); ctx.strokeRect(tblX+colW[0], ry, colW[1], rowH); ctx.strokeRect(tblX+colW[0]+colW[1], ry, colW[2], rowH);
+        ctx.fillStyle = '#0f172a'; ctx.fillText(`${i+1}`, tblX+colW[0]/2, ry+rowH/2); ctx.fillText(`${u.e}`, tblX+colW[0]+colW[1]/2, ry+rowH/2); ctx.fillText(`${u.n}`, tblX+colW[0]+colW[1]+colW[2]/2, ry+rowH/2);
+      });
+      ctx.lineWidth = 4; ctx.strokeStyle = '#0f172a'; ctx.strokeRect(tblX, tblY, totalW, tblH);
+      ctx.fillStyle = '#fff'; ctx.font = 'bold 28px sans-serif'; ctx.textAlign = 'left'; ctx.lineWidth = 6; ctx.strokeStyle = '#000';
+      ctx.strokeText('UTM Zone 48N (WGS84)', tblX+totalW+24, mapBox.y+mapBox.h-32); ctx.fillText('UTM Zone 48N (WGS84)', tblX+totalW+24, mapBox.y+mapBox.h-32);
+      return { pageCanvas, areaHaNum };
+    }
+
+    async function generateHDLandPDF() {
+      if (!requireLoginForFeature('PDF')) return;
+      if (appState.measurePoints.length < 3) return showAppToast("Need 3+ points");
+      const title = document.getElementById('pdf-custom-title').value.trim() || appState.pdfTitle;
+      const prefix = document.getElementById('pdf-label-prefix').value.trim() || "ទំហំ";
+      const kh = document.getElementById('pdf-khmer-digits').checked, hatch = document.getElementById('pdf-hatch-fill').checked;
+      appState.pdfTitle = title; appState.pdfLabelPrefix = prefix;
+      localStorage.setItem('phanna_pdf_title', title); localStorage.setItem('phanna_pdf_label_prefix', prefix);
+      const btn = document.getElementById('btn-generate-hd-pdf'); btn.disabled = true; btn.innerText = "...";
+      try {
+        const { pageCanvas, areaHaNum } = await buildOfficialLandCanvas(title, prefix, kh, hatch);
+        const { jsPDF } = window.jspdf; const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4', compress: true });
+        doc.addImage(pageCanvas.toDataURL('image/png'), 'PNG', 0, 0, 297, 210, undefined, 'FAST');
+        doc.save(`Phanna_Maps_Plan_${areaHaNum}ha.pdf`); closeSheet(); showAppToast("PDF OK");
+      } catch (e) { showAppToast(e.message); }
+      finally { btn.disabled = false; btn.innerHTML = `${SVG.download}<span>${t('dl_pdf')}</span>`; }
+    }
+
+    async function generateHDLandJPEG() {
+      if (!requireLoginForFeature('JPEG')) return;
+      if (appState.measurePoints.length < 3) return showAppToast("Need 3+ points");
+      const title = document.getElementById('pdf-custom-title').value.trim() || appState.pdfTitle;
+      const prefix = document.getElementById('pdf-label-prefix').value.trim() || "ទំហំ";
+      const kh = document.getElementById('pdf-khmer-digits').checked, hatch = document.getElementById('pdf-hatch-fill').checked;
+      appState.pdfTitle = title; appState.pdfLabelPrefix = prefix;
+      localStorage.setItem('phanna_pdf_title', title); localStorage.setItem('phanna_pdf_label_prefix', prefix);
+      const btn = document.getElementById('btn-generate-hd-jpeg'); btn.disabled = true; btn.innerText = "...";
+      try {
+        const { pageCanvas, areaHaNum } = await buildOfficialLandCanvas(title, prefix, kh, hatch);
+        const a = document.createElement('a'); a.href = pageCanvas.toDataURL('image/jpeg', 0.95);
+        a.download = `Phanna_Maps_Plan_${areaHaNum}ha.jpg`; a.click(); closeSheet(); showAppToast("JPEG OK");
+      } catch (e) { showAppToast(e.message); }
+      finally { btn.disabled = false; btn.innerHTML = `${SVG.image}<span>${t('dl_jpeg')}</span>`; }
+    }
+
+    function cycleBasemap() { triggerTapVibration(); appState.basemapIndex = (appState.basemapIndex + 1) % basemapStyles.length; const s = map.getSource('basemap'); if (s) s.setTiles(basemapStyles[appState.basemapIndex].tiles); }
+    function locateUser() {
+      triggerTapVibration();
+      appState.followGPS = true;
+      document.getElementById('btn-locate').classList.add('primary-active');
+      requestImmediateGPSFix();
+      map.flyTo({ center: [currentPos.lng, currentPos.lat], zoom: Math.max(map.getZoom(), 16.5), duration: 450 });
+    }
+    function dropCustomPOI() {
+      triggerTapVibration(); const c = map.getCenter();
+      const name = document.getElementById('new-poi-name')?.value.trim() || `#${appState.pois.length + 1}`;
+      const u = toUTM48N(c.lat, c.lng);
+      appState.pois.push({ id: Date.now(), name, color: appState.poiDefaultColor, lat: c.lat, lng: c.lng, utmE: u.e, utmN: u.n, time: new Date().toLocaleString() });
+      saveData(); renderSavedData(); openSheet('pois');
+    }
+
+    let activeTab = null;
+    function selectNav(tab) {
+      triggerTapVibration();
+      const isOpen = document.getElementById('bottom-sheet').classList.contains('open');
+      document.querySelectorAll('.nav-circle-btn').forEach(el => el.classList.remove('active'));
+      if (activeTab === tab && isOpen) { closeSheet(); activeTab = null; }
+      else { document.getElementById(`nav-${tab}`).classList.add('active'); activeTab = tab; appState.selectedMapDetailId = null; openSheet(tab); }
+    }
+    function renderColorSwatches(sel, fn) { return `<div class="color-swatch-row">${markerColorPalette.map(c => `<div class="color-swatch ${sel.toLowerCase()===c.hex.toLowerCase()?'selected':''}" style="background:${c.hex};" onclick="${fn}('${c.hex}')"></div>`).join('')}</div>`; }
+    function renderDisplayColorSwatches(key, sel) { return `<div class="disp-palette-drawer"><div class="color-swatch-row" style="margin-top:0;">${markerColorPalette.map(c => `<div class="color-swatch ${sel.toLowerCase()===c.hex.toLowerCase()?'selected':''}" style="background:${c.hex};" onclick="applyDisplayColor('${key}','${c.hex}')"></div>`).join('')}</div></div>`; }
+    function toggleColorPickerDrawer(key) { triggerTapVibration(); appState.activeColorPickerKey = appState.activeColorPickerKey === key ? null : key; openSheet('display'); }
+    function toggleVibrateOnTap(checked) { appState.vibrateOnTap = checked; localStorage.setItem('phanna_vibrate_tap', checked ? 'true' : 'false'); if (checked) triggerTapVibration(); }
+    function triggerAddPDF() { const i = document.getElementById('hidden-pdf-input'); i.value = ''; i.click(); }
+
+    async function duplicateCustomMap(id) { const orig = appState.customMaps.find(m => m.id === id); if (!orig) return; const copy = JSON.parse(JSON.stringify(orig)); copy.id = 'geopdf_' + Date.now(); copy.name += ' (Copy)'; appState.customMaps.unshift(copy); await saveCustomMapToDB(copy); syncAllCustomMapLayers(false); openSheet('maps'); }
+    function copyTrackCoords(idx) { const tr = appState.tracks[idx]; if (!tr) return; navigator.clipboard?.writeText(tr.points.map(p => { const u = toUTM48N(p[0], p[1]); return `${u.e}, ${u.n}`; }).join('\n')); showAppToast(t('toast_copied')); }
+    function copyPOICoords(idx) { const p = appState.pois[idx]; if (!p) return; navigator.clipboard?.writeText(`${p.name}: 48N ${p.utmE} ${p.utmN}`); showAppToast(t('toast_copied')); }
+    function movePOIToCrosshair(idx) { const p = appState.pois[idx]; if (!p) return; const c = map.getCenter(), u = toUTM48N(c.lat, c.lng); p.lat = c.lat; p.lng = c.lng; p.utmE = u.e; p.utmN = u.n; saveData(); renderSavedData(); openSheet('pois'); }
+
+    function openMapDetailsView(id) { appState.selectedMapDetailId = id; appState.previewZoom = 1; appState.editingGcpCorner = null; openSheet('map_details'); }
+    function computeTransformedCorners(m) {
+      const base = m.baseCornersLngLat || m.cornersLngLat, we = parseFloat(m.offsetWE||0), ns = parseFloat(m.offsetNS||0), rad = (-(parseFloat(m.rotationDeg||0))*Math.PI)/180;
+      const u = base.map(([lng, lat]) => proj4("EPSG:4326", "EPSG:32648", [lng, lat]));
+      const cx = u.reduce((s,p)=>s+p[0],0)/4, cy = u.reduce((s,p)=>s+p[1],0)/4;
+      return normalizeCornersTLTRBRBL(u.map(([x,y]) => proj4("EPSG:32648", "EPSG:4326", [cx + (x-cx)*Math.cos(rad) - (y-cy)*Math.sin(rad) + we, cy + (x-cx)*Math.sin(rad) + (y-cy)*Math.cos(rad) + ns])));
+    }
+    async function applyFineAlignment(id) { const m = appState.customMaps.find(x => x.id === id); if (!m) return; if (!m.baseCornersLngLat) m.baseCornersLngLat = JSON.parse(JSON.stringify(m.cornersLngLat)); m.offsetWE = parseFloat(document.getElementById('fine-we').value)||0; m.offsetNS = parseFloat(document.getElementById('fine-ns').value)||0; m.rotationDeg = parseFloat(document.getElementById('fine-rot').value)||0; m.cornersLngLat = computeTransformedCorners(m); await saveCustomMapToDB(m); syncAllCustomMapLayers(false); }
+    async function resetFineAlignment(id) { const m = appState.customMaps.find(x => x.id === id); if (!m) return; m.offsetWE = 0; m.offsetNS = 0; m.rotationDeg = 0; if (m.baseCornersLngLat) m.cornersLngLat = normalizeCornersTLTRBRBL(JSON.parse(JSON.stringify(m.baseCornersLngLat))); await saveCustomMapToDB(m); syncAllCustomMapLayers(false); openSheet('map_details'); }
+    async function snapMapCrosshairToRealGPS(id) {
+      const m = appState.customMaps.find(x => x.id === id); if (!m) return;
+      if (!m.baseCornersLngLat) m.baseCornersLngLat = JSON.parse(JSON.stringify(m.cornersLngLat));
+      const cU = toUTM48N(map.getCenter().lat, map.getCenter().lng), gU = toUTM48N(currentPos.lat, currentPos.lng);
+      m.offsetWE = (parseFloat(m.offsetWE)||0) + Math.round(gU.e - cU.e);
+      m.offsetNS = (parseFloat(m.offsetNS)||0) + Math.round(gU.n - cU.n);
+      m.cornersLngLat = computeTransformedCorners(m); await saveCustomMapToDB(m); syncAllCustomMapLayers(false); openSheet('map_details');
+    }
+    async function updateSingleMapOpacity(id, val) { const m = appState.customMaps.find(x => x.id === id); if (!m) return; m.opacity = parseFloat(val); const lbl = document.getElementById('detail-opacity-val'); if (lbl) lbl.innerText = `${Math.round(m.opacity*100)}%`; await saveCustomMapToDB(m); if (map.getLayer('geopdf_layer_' + m.id)) map.setPaintProperty('geopdf_layer_' + m.id, 'raster-opacity', m.opacity); }
+    async function saveEditedGcpCorner(id, idx) {
+      const m = appState.customMaps.find(x => x.id === id); if (!m) return;
+      const e = parseFloat(document.getElementById('gcp-edit-e').value), n = parseFloat(document.getElementById('gcp-edit-n').value);
+      if (isNaN(e) || isNaN(n)) return showAppToast("Invalid X / Y");
+      const { lat, lng } = fromUTM48N(e, n); m.cornersLngLat[idx] = [lng, lat];
+      m.cornersLngLat = normalizeCornersTLTRBRBL(m.cornersLngLat);
+      m.baseCornersLngLat = JSON.parse(JSON.stringify(m.cornersLngLat)); m.offsetWE = 0; m.offsetNS = 0; m.rotationDeg = 0; appState.editingGcpCorner = null;
+      await saveCustomMapToDB(m); syncAllCustomMapLayers(false); openSheet('map_details');
+    }
+    async function confirmRemoveCustomMap(id) { if (await showAppConfirm(t('confirm_del_map'), true)) removeCustomMapItem(id); }
+
+    function openSheet(type) {
+      const sheet = document.getElementById('bottom-sheet'), title = document.getElementById('sheet-title');
+      const headerActions = document.getElementById('sheet-header-actions'), content = document.getElementById('sheet-content');
+      headerActions.innerHTML = CLOSE_X_BTN_HTML; sheet.classList.add('open');
+
+      if (type === 'settings') {
+        const themeLabels = { auto: t('theme_auto'), day: t('theme_day'), night: t('theme_night') };
+        const userPhoto = getUserPhoto(), openSec = appState.settingsOpenSection;
+        const premActive = isUserPremium(), premExpired = isPremiumExpired(), daysLeft = getPremiumRemainingDays();
+        const curLangName = (I18N[appState.lang] && I18N[appState.lang].lang_name) || 'ខ្មែរ';
+
+        title.innerHTML = `<span class="sheet-title-moul">${t('settings')}</span>`;
+        content.innerHTML = `
+          <div class="set-account-pill-row">
+            <div class="set-account-pill" onclick="${authState.user ? 'openProfileOverlay()' : "closeSheet(); openAuthOverlay('login');"}">
+              <div class="set-account-icon-ring">${userPhoto ? `<img src="${userPhoto}" alt="Avatar" />` : `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M5 20c0-3.5 3.1-6 7-6s7 2.5 7 6"/></svg>`}</div>
+              <div class="set-account-text"><span class="set-account-title">${authState.user ? authState.user.name : t('account')}</span><span class="set-account-sub">${authState.user ? t('edit_profile') : t('login_signup')}</span></div>
+            </div>
+          </div>
+
+          <div class="set-menu-card">
+            <div class="set-menu-card-head" onclick="toggleSettingsSection('premium')">
+              <div class="set-menu-left">
+                <div class="set-menu-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#d97706" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18h18l-2-10-4.5 4L12 6l-2.5 6L5 8l-2 10z"/></svg></div>
+                <div><div class="set-menu-title premium-gold-text">${t('premium')}</div><div class="set-menu-sub">${premActive ? `${t('prem_active')} • ${t('prem_days_left')} ${daysLeft} ${t('prem_days')}` : (premExpired ? t('prem_expired') : t('prem_sub_free'))}</div></div>
+              </div>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" style="transform:${openSec==='premium'?'rotate(180deg)':'rotate(0deg)'}; transition:0.2s;"><polyline points="6 9 12 15 18 9"/></svg>
+            </div>
+            <div class="set-menu-card-body ${openSec==='premium'?'open':''}">
+              ${premActive ? `
+                <div class="prem-status-badge active">${SVG.check}<span>${t('prem_active')} (${t('prem_days_left')} ${daysLeft} ${t('prem_days')})</span></div>
+                <p style="font-size:11.5px; color:#475569; line-height:1.45;">${t('prem_active_desc')}</p>
+              ` : `
+                <div class="prem-status-badge free">${SVG.lock}<span>${premExpired ? t('prem_expired') : t('prem_not_unlocked')}</span></div>
+                <div class="prem-code-row">
+                  <input type="text" id="premium-code-input" class="prem-code-input" placeholder="PM27-XXXX-XXXX" maxlength="14" />
+                  <button type="button" class="prem-svg-btn" onclick="pastePremiumCode()" title="Paste">${SVG.clip}</button>
+                </div>
+                <button type="button" id="btn-redeem-premium" class="btn" style="margin-bottom:7px; background:linear-gradient(135deg,#d97706,#b45309);" onclick="redeemPremiumCode()">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>
+                  <span>${t('prem_unlock_btn')}</span>
+                </button>
+                <a href="https://t.me/phannasupport" target="_blank" rel="noopener noreferrer" class="btn btn-telegram" style="margin:0; min-height:38px; font-size:11.5px;"><span>${t('prem_buy_tg')}</span></a>
+              `}
+            </div>
+          </div>
+
+          <div class="set-menu-card">
+            <div class="set-menu-card-head" onclick="toggleSettingsSection('display')">
+              <div class="set-menu-left">
+                <div class="set-menu-icon"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg></div>
+                <div><div class="set-menu-title">${t('display')}</div><div class="set-menu-sub">${themeLabels[appState.themeMode]}</div></div>
+              </div>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" style="transform:${openSec==='display'?'rotate(180deg)':'rotate(0deg)'}; transition:0.2s;"><polyline points="6 9 12 15 18 9"/></svg>
+            </div>
+            <div class="set-menu-card-body ${openSec==='display'?'open':''}">
+              <div style="display:flex; gap:6px; margin-bottom:8px;">
+                <button class="btn" style="margin:0; min-height:36px; font-size:11px; background:${appState.themeMode==='auto'?'#047857':'#e2e8f0'}; color:${appState.themeMode==='auto'?'#fff':'#0f172a'};" onclick="setThemeMode('auto')">${t('theme_auto')}</button>
+                <button class="btn" style="margin:0; min-height:36px; font-size:11px; background:${appState.themeMode==='day'?'#047857':'#e2e8f0'}; color:${appState.themeMode==='day'?'#fff':'#0f172a'};" onclick="setThemeMode('day')">${t('theme_day')}</button>
+                <button class="btn" style="margin:0; min-height:36px; font-size:11px; background:${appState.themeMode==='night'?'#047857':'#e2e8f0'}; color:${appState.themeMode==='night'?'#fff':'#0f172a'};" onclick="setThemeMode('night')">${t('theme_night')}</button>
+              </div>
+              <button class="btn" style="margin:0; min-height:38px; font-size:11.5px;" onclick="appState.activeColorPickerKey=null; openSheet('display');">${SVG.palette}<span>${t('customize_colors')}</span></button>
+            </div>
+          </div>
+
+          <div class="set-menu-card">
+            <div class="set-menu-card-head" onclick="toggleSettingsSection('language')">
+              <div class="set-menu-left">
+                <div class="set-menu-icon"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/></svg></div>
+                <div><div class="set-menu-title">${t('language')}</div><div class="set-menu-sub">${curLangName}</div></div>
+              </div>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" style="transform:${openSec==='language'?'rotate(180deg)':'rotate(0deg)'}; transition:0.2s;"><polyline points="6 9 12 15 18 9"/></svg>
+            </div>
+            <div class="set-menu-card-body ${openSec==='language'?'open':''}">
+              <div class="lang-grid">
+                <button class="lang-btn ${appState.lang==='km'?'active':''}" onclick="setLanguage('km')">ខ្មែរ (Khmer)</button>
+                <button class="lang-btn ${appState.lang==='en'?'active':''}" onclick="setLanguage('en')">English</button>
+                <button class="lang-btn ${appState.lang==='lo'?'active':''}" onclick="setLanguage('lo')">ລາວ (Lao)</button>
+                <button class="lang-btn ${appState.lang==='vi'?'active':''}" onclick="setLanguage('vi')">Tiếng Việt</button>
+                <button class="lang-btn ${appState.lang==='zh'?'active':''}" style="grid-column:span 2;" onclick="setLanguage('zh')">中文 (Chinese)</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="set-menu-card">
+            <div class="set-menu-card-head" onclick="toggleSettingsSection('support')">
+              <div class="set-menu-left">
+                <div class="set-menu-icon"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg></div>
+                <div><div class="set-menu-title">${t('support_data')}</div><div class="set-menu-sub">${t('support_sub')}</div></div>
+              </div>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" style="transform:${openSec==='support'?'rotate(180deg)':'rotate(0deg)'}; transition:0.2s;"><polyline points="6 9 12 15 18 9"/></svg>
+            </div>
+            <div class="set-menu-card-body ${openSec==='support'?'open':''}">
+              <a href="https://t.me/phannasupport" target="_blank" rel="noopener noreferrer" class="btn btn-telegram" style="margin-bottom:7px; min-height:38px; font-size:11.5px;"><span>${t('contact_admin')}</span></a>
+              <div style="display:flex; gap:6px;">
+                <button class="btn" style="margin:0; min-height:36px; font-size:11.5px;" onclick="exportCSV()">${SVG.file}<span>CSV</span></button>
+                <button class="btn" style="margin:0; min-height:36px; font-size:11.5px;" onclick="exportGeoJSON()">${SVG.globe}<span>GeoJSON</span></button>
+              </div>
+            </div>
+          </div>
+
+          <div class="set-coord-label">${t('coord_sys')}</div>
+          <div class="set-select-wrap">
+            <select onchange="changeCoordMode(this.value)">
+              <option value="UTM" ${appState.coordMode==='UTM'?'selected':''}>UTM Zone 48N (WGS84)</option>
+              <option value="WGS84" ${appState.coordMode==='WGS84'?'selected':''}>WGS84 (Latitude / Longitude)</option>
+            </select>
+            <svg class="set-select-arrows" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="7 15 12 20 17 15"/><polyline points="7 9 12 4 17 9"/></svg>
+          </div>
+          ${authState.user ? `<button class="set-bottom-cta danger" onclick="logoutAccount()">${t('logout')}</button>` : `<button class="set-bottom-cta" onclick="closeSheet(); openAuthOverlay('login');">${t('login_signup')}</button>`}
+        `;
+      } else if (type === 'display') {
+        const k = appState.activeColorPickerKey;
+        title.innerHTML = `<button class="back-arrow-btn" onclick="openSheet('settings')">${SVG.back}</button><div>${t('display')}</div>`;
+        content.innerHTML = `
+          <div class="disp-row" onclick="toggleColorPickerDrawer('crosshair')"><div class="disp-row-text"><div class="disp-row-title">${t('disp_crosshair')}</div><div class="disp-row-sub">${t('disp_crosshair_sub')}</div></div><div class="disp-dot-btn" style="background:${appState.crosshairColor};"></div></div>
+          ${k==='crosshair'?renderDisplayColorSwatches('crosshair', appState.crosshairColor):''}
+          <div class="disp-row" onclick="toggleColorPickerDrawer('selection')"><div class="disp-row-text"><div class="disp-row-title">${t('disp_selection')}</div><div class="disp-row-sub">${t('disp_selection_sub')}</div></div><div class="disp-dot-btn" style="background:${appState.selectionColor};"></div></div>
+          ${k==='selection'?renderDisplayColorSwatches('selection', appState.selectionColor):''}
+          <div class="disp-row" onclick="toggleColorPickerDrawer('navline')"><div class="disp-row-text"><div class="disp-row-title">${t('disp_navline')}</div><div class="disp-row-sub">${t('disp_navline_sub')}</div></div><div class="disp-dot-btn" style="background:${appState.navLineColor};"></div></div>
+          ${k==='navline'?renderDisplayColorSwatches('navline', appState.navLineColor):''}
+          <div class="disp-row" onclick="toggleColorPickerDrawer('puck')"><div class="disp-row-text"><div class="disp-row-title">${t('disp_puck')}</div><div class="disp-row-sub">${t('disp_puck_sub')}</div></div><div class="disp-dot-btn" style="background:${appState.puckColor};"></div></div>
+          ${k==='puck'?renderDisplayColorSwatches('puck', appState.puckColor):''}
+          <div class="disp-row" style="cursor:default;"><div class="disp-row-text"><div class="disp-row-title">${t('disp_vibrate')}</div><div class="disp-row-sub">${t('disp_vibrate_sub')}</div></div><label class="av-switch"><input type="checkbox" ${appState.vibrateOnTap?'checked':''} onchange="toggleVibrateOnTap(this.checked)"><span class="av-slider"></span></label></div>
+        `;
+      } else if (type === 'tracks') {
+        title.innerHTML = `<div>${t('tracks')}</div>`;
+        content.innerHTML = `
+          <button class="pill3d-btn ${appState.isRecording?'red':''}" onclick="toggleRecordTrack()"><div class="pill3d-inner">${appState.isRecording ? `${SVG.stop}<span class="km">${t('stop_track')}</span>` : `<span class="km">${t('start_track')}</span>`}</div></button>
+          <button class="pill3d-btn" onclick="openSheet('export')"><div class="pill3d-inner"><span class="km">${t('export_tracks')}</span></div></button>
+          ${appState.tracks.map((tr, idx) => renderSwipeRowHTML({ rowId:`trk-${idx}`, onCopyFn:`copyTrackCoords(${idx})`, onMoveFn:`zoomToTrack(${idx})`, onDeleteFn:`deleteTrack(${idx})`, onTapMainFn:`zoomToTrack(${idx})`, mainContentHtml:`<div class="list-item-info"><h4>${SVG.route}${tr.name}</h4><p>${tr.points.length} ${t('pts')} • ${tr.date}</p></div><span>‹</span>` })).join('')}
+        `;
+      } else if (type === 'routes') {
+        title.innerHTML = `<div>${t('measure_title')}</div>`;
+        content.innerHTML = `
+          <button class="pill3d-btn" onclick="closeSheet(); startMeasure('area');"><div class="pill3d-inner"><span class="km">${t('measure_area_btn')}</span></div></button>
+          <button class="pill3d-btn" onclick="closeSheet(); startMeasure('distance');"><div class="pill3d-inner"><span class="km">${t('measure_dist_btn')}</span></div></button>
+        `;
+      } else if (type === 'manual_coords') {
+        if (!requirePremiumForFeature(t('paste_utm'))) return;
+        title.innerHTML = `<button class="back-arrow-btn" onclick="openSheet('routes')">${SVG.back}</button><div>${t('paste_utm')} (${appState.measurePoints.length})</div>`;
+        content.innerHTML = `
+          <div style="background:#ecfdf5; padding:10px; border-radius:14px; border:1.5px solid #10b981; margin-bottom:10px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+              <b style="font-size:12px; color:#065f46; display:inline-flex; align-items:center; gap:5px;">${SVG.clip}${t('bulk_title')}</b>
+              <button onclick="pasteUTMFromClipboard()" style="background:#047857; color:#fff; border:none; border-radius:999px; padding:4px 10px; font-size:10.5px; font-weight:700;">Paste</button>
+            </div>
+            <div class="input-group" style="margin-bottom:7px;"><textarea id="bulk-utm-text" rows="4" style="font-size:12px; font-family:monospace;" placeholder="482570 1474989&#10;482726 1474962&#10;482889 1474691&#10;482807 1474632"></textarea></div>
+            <div style="display:flex; align-items:center; gap:6px; margin-bottom:7px;"><input type="checkbox" id="bulk-replace-old" checked style="width:15px; height:15px; accent-color:#047857;" /><label for="bulk-replace-old" style="font-size:11px; font-weight:700; color:#065f46;">${t('bulk_replace')}</label></div>
+            <button class="btn" style="margin:0;" onclick="bulkPasteUTMPoints()">${SVG.mapIcon}<span>${t('bulk_btn')}</span></button>
+          </div>
+          <div class="grid-2">
+            <div class="input-group"><label>X (Easting)</label><input type="number" id="man-utm-e" placeholder="482570" /></div>
+            <div class="input-group"><label>Y (Northing)</label><input type="number" id="man-utm-n" placeholder="1474989" /></div>
+          </div>
+          <button class="btn" onclick="addManualUTMPoint()">${t('add_corner')}</button>
+          <div style="max-height:120px; overflow-y:auto; margin-top:7px;">
+            ${appState.measurePoints.map((p, i) => { const u = toUTM48N(p[1], p[0]); return `<div style="display:flex; justify-content:space-between; align-items:center; background:#f8fafc; padding:6px 9px; border-radius:9px; border:1px solid #e2e8f0; margin-bottom:4px; font-size:11.5px;"><div><b>${t('corner')} ${i+1}</b> • X:${u.e} Y:${u.n}</div><button onclick="removeMeasurePointAt(${i})" class="glossy-red" style="padding:3px 9px; border-radius:999px; font-size:10px;">${t('delete')}</button></div>`; }).join('')}
+          </div>
+          ${appState.measurePoints.length >= 3 ? `<button class="btn" style="margin-top:7px;" onclick="openSheet('pdf_setup')">${SVG.file}<span>${t('continue_pdf')}</span></button>` : ''}
+        `;
+      } else if (type === 'pdf_setup') {
+        if (!requireLoginForFeature('PDF / JPEG')) return;
+        title.innerHTML = `<button class="back-arrow-btn" onclick="openSheet('manual_coords')">${SVG.back}</button><div>${t('pdf_setup_title')}</div>`;
+        content.innerHTML = `
+          <div class="input-group"><label>${t('pdf_map_title')}</label><textarea id="pdf-custom-title" rows="2" style="font-family:'Kh Metal Chrieng','Moul',serif;">${appState.pdfTitle}</textarea></div>
+          <div class="input-group"><label>${t('pdf_prefix')}</label><input type="text" id="pdf-label-prefix" value="${appState.pdfLabelPrefix}" /></div>
+          <div style="display:flex; align-items:center; gap:7px; margin-bottom:7px;"><input type="checkbox" id="pdf-hatch-fill" checked style="width:16px; height:16px;" /><label for="pdf-hatch-fill" style="font-size:11.5px; font-weight:800;">${t('pdf_hatch')}</label></div>
+          <div style="display:flex; align-items:center; gap:7px; margin-bottom:10px;"><input type="checkbox" id="pdf-khmer-digits" checked style="width:16px; height:16px;" /><label for="pdf-khmer-digits" style="font-size:11.5px; font-weight:800;">${t('pdf_kh_num')}</label></div>
+          <button class="btn" id="btn-generate-hd-pdf" onclick="generateHDLandPDF()">${SVG.download}<span>${t('dl_pdf')}</span></button>
+          <button class="btn" id="btn-generate-hd-jpeg" onclick="generateHDLandJPEG()">${SVG.image}<span>${t('dl_jpeg')}</span></button>
+        `;
+      } else if (type === 'pois') {
+        title.innerHTML = `<div>${t('pois')} (${appState.pois.length})</div>`;
+        content.innerHTML = `
+          <div style="background:#f8fafc; padding:9px; border-radius:12px; border:1px solid #e2e8f0; margin-bottom:8px;">
+            <div class="input-group" style="margin-bottom:6px;"><label>${t('new_poi_name')}</label><input type="text" id="new-poi-name" placeholder="..." /></div>
+            <div class="input-group" style="margin-bottom:7px;"><label>${t('pin_color')}</label>${renderColorSwatches(appState.poiDefaultColor, 'changePOIDefaultColor')}</div>
+            <button class="btn" style="margin:0;" onclick="dropCustomPOI()">${SVG.pin}<span>${t('drop_poi')}</span></button>
+          </div>
+          ${appState.pois.map((p, i) => renderSwipeRowHTML({ rowId:`poi-${i}`, onCopyFn:`copyPOICoords(${i})`, onMoveFn:`movePOIToCrosshair(${i})`, onDeleteFn:`deletePOI(${i})`, onTapMainFn:`appState.followGPS=false; map.flyTo({center:[${p.lng},${p.lat}], zoom:18}); closeSheet();`, mainContentHtml:`<div style="display:flex;align-items:center;gap:8px;"><span style="width:13px;height:13px;border-radius:50%;background:${p.color||'#ef4444'};"></span><div class="list-item-info"><h4>${p.name}</h4><p>48N ${p.utmE} ${p.utmN}</p></div></div><span>‹</span>` })).join('')}
+        `;
+      } else if (type === 'maps') {
+        title.innerHTML = `<div>${t('my_maps')}</div>`;
+        headerActions.innerHTML = `<button onclick="triggerAddPDF()" style="background:#047857;color:#fff;border:none;border-radius:999px;padding:5px 10px;font-size:10.5px;font-weight:700;">${t('add_pdf')}</button>${CLOSE_X_BTN_HTML}`;
+        content.innerHTML = `
+          <div class="loading-box" id="pdf-loading">GeoPDF...</div>
+          ${appState.customMaps.length === 0 ? `<div style="text-align:center; padding:18px; background:#f8fafc; border-radius:12px; border:1px dashed #cbd5e1;"><p style="font-size:11.5px; color:#475569; margin-bottom:8px;">${t('no_maps')}</p><button class="btn" style="margin:0;" onclick="triggerAddPDF()">${t('add_pdf')}</button></div>` :
+            appState.customMaps.map(m => renderSwipeRowHTML({
+              rowId:`map-${m.id}`, onCopyFn:`duplicateCustomMap('${m.id}')`, onMoveFn:`focusCustomMap('${m.id}')`, onDeleteFn:`confirmRemoveCustomMap('${m.id}')`, onTapMainFn:`openMapDetailsView('${m.id}')`,
+              mainContentHtml:`<div style="display:flex;align-items:center;gap:9px;flex:1;min-width:0;"><div style="width:34px;height:34px;border-radius:9px;border:2px solid #047857;background:rgba(4,120,87,0.1);color:#047857;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:8px;font-weight:900;flex-shrink:0;"><span>PDF</span><span>GEO</span></div><div style="min-width:0;flex:1;"><div style="font-size:12px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${m.name}</div><div style="font-size:9.5px;color:#047857;font-weight:700;">${m.method || 'GeoPDF'}</div></div></div><button onclick="event.stopPropagation(); toggleCustomMapVisibility('${m.id}')" style="background:transparent;border:none;padding:4px;display:flex;">${m.visible ? SVG.eye : SVG.eyeOff}</button>`
+            })).join('')}
+        `;
+      } else if (type === 'map_details') {
+        const m = appState.customMaps.find(x => x.id === appState.selectedMapDetailId); if (!m) return openSheet('maps');
+        title.innerHTML = `<button class="back-arrow-btn" onclick="openSheet('maps')">${SVG.back}</button><div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${m.name}</div>`;
+        const opPct = Math.round((m.opacity !== undefined ? m.opacity : 0.9) * 100);
+        const cTL = toUTM48N(m.cornersLngLat[0][1], m.cornersLngLat[0][0]), cTR = toUTM48N(m.cornersLngLat[1][1], m.cornersLngLat[1][0]);
+        const cBR = toUTM48N(m.cornersLngLat[2][1], m.cornersLngLat[2][0]), cBL = toUTM48N(m.cornersLngLat[3][1], m.cornersLngLat[3][0]);
+        content.innerHTML = `
+          <div class="av-preview-box"><img src="${m.imageUrl}" class="av-preview-img" style="transform:scale(${appState.previewZoom});" /></div>
+          <div class="av-card">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; font-size:12px;"><b>${t('opacity')}</b><span id="detail-opacity-val" style="color:#047857; font-weight:800;">${opPct}%</span></div>
+            <input type="range" min="0.1" max="1" step="0.05" value="${m.opacity!==undefined?m.opacity:0.9}" oninput="updateSingleMapOpacity('${m.id}', this.value)" style="width:100%; accent-color:#047857; margin-bottom:8px;" />
+            <button class="btn" style="margin:0;" onclick="focusCustomMap('${m.id}')">${SVG.target}<span>${t('show_on_map')}</span></button>
+          </div>
+          <div class="av-card">
+            <b style="font-size:12px;">${t('fine_align')}</b>
+            <button class="btn" style="margin:7px 0;" onclick="snapMapCrosshairToRealGPS('${m.id}')">${SVG.pin}<span>${t('snap_gps')}</span></button>
+            <div class="av-fine-grid">
+              <div class="av-fine-field"><label>W/E (m)</label><div class="av-fine-input-wrap"><input type="number" id="fine-we" value="${m.offsetWE||0}" onchange="applyFineAlignment('${m.id}')" /></div></div>
+              <div class="av-fine-field"><label>N/S (m)</label><div class="av-fine-input-wrap"><input type="number" id="fine-ns" value="${m.offsetNS||0}" onchange="applyFineAlignment('${m.id}')" /></div></div>
+              <div class="av-fine-field"><label>Rotate (°)</label><div class="av-fine-input-wrap"><input type="number" id="fine-rot" value="${m.rotationDeg||0}" onchange="applyFineAlignment('${m.id}')" /></div></div>
+            </div>
+            <div style="display:flex; gap:7px; margin-top:7px;">
+              <button class="btn" style="margin:0; flex:1;" onclick="applyFineAlignment('${m.id}')">${SVG.check}<span>${t('apply')}</span></button>
+              <button class="btn" style="margin:0; width:auto; background:#e2e8f0; color:#0f172a;" onclick="resetFineAlignment('${m.id}')">${t('reset')}</button>
+            </div>
+          </div>
+          <div class="av-card">
+            <b style="font-size:12px;">${t('corners_4')}</b>
+            ${[{idx:3,n:1,l:'BL',u:cBL},{idx:2,n:2,l:'BR',u:cBR},{idx:1,n:3,l:'TR',u:cTR},{idx:0,n:4,l:'TL',u:cTL}].map(g => `
+              <div class="av-gcp-row"><div style="display:flex;align-items:center;gap:7px;font-size:11.5px;"><div class="av-gcp-num">${g.n}</div><div><b>${g.l}</b>: 48N ${g.u.e}, ${g.u.n}</div></div><button onclick="appState.editingGcpCorner=${g.idx}; openSheet('map_details');" style="border:none;background:#e2e8f0;border-radius:999px;padding:3px 9px;font-size:10px;font-weight:800;">${t('edit')}</button></div>
+              ${appState.editingGcpCorner===g.idx ? `<div class="grid-2" style="margin-top:5px;"><input type="number" id="gcp-edit-e" value="${g.u.e}" style="padding:5px;border-radius:8px;border:1px solid #cbd5e1;"/><input type="number" id="gcp-edit-n" value="${g.u.n}" style="padding:5px;border-radius:8px;border:1px solid #cbd5e1;"/></div><button class="btn" style="margin-top:5px;min-height:36px;" onclick="saveEditedGcpCorner('${m.id}',${g.idx})">${t('save')}</button>` : ''}
+            `).join('')}
+          </div>
+          <button class="btn btn-danger" onclick="confirmRemoveCustomMap('${m.id}')">${SVG.trash}<span>${t('delete_map')}</span></button>
+        `;
+      } else if (type === 'search') {
+        title.innerHTML = `<div>${t('search_coord')}</div>`;
+        content.innerHTML = `<div class="input-group"><label>X (Easting)</label><input type="number" id="search-e" placeholder="550211" /></div><div class="input-group"><label>Y (Northing)</label><input type="number" id="search-n" placeholder="1520939" /></div><button class="btn" onclick="goToUTM()">${t('go_to_loc')}</button>`;
+      } else if (type === 'export') {
+        title.innerHTML = `<button class="back-arrow-btn" onclick="openSheet('tracks')">${SVG.back}</button><div>${t('export_data')}</div>`;
+        content.innerHTML = `<button class="btn" onclick="exportCSV()">${SVG.file}<span>${t('export_csv')}</span></button><button class="btn" onclick="exportGeoJSON()">${SVG.globe}<span>${t('export_geojson')}</span></button>`;
+      }
+    }
+    function closeSheet() { document.getElementById('bottom-sheet').classList.remove('open'); document.querySelectorAll('.nav-circle-btn').forEach(el => el.classList.remove('active')); activeTab = null; }
+
+    /* === GEOPDF PARSER === */
+    async function inflateZlibStream(uint8Arr) {
+      if (typeof DecompressionStream === 'undefined') return null;
+      for (const fmt of ['deflate', 'deflate-raw']) {
+        try { const ds = new DecompressionStream(fmt); const w = ds.writable.getWriter(); w.write(uint8Arr); w.close(); return new TextDecoder('latin1').decode(await new Response(ds.readable).arrayBuffer()); } catch (e) {}
+      }
+      return null;
+    }
+    async function extractAllPDFTextsIncludingCompressed(arrayBuffer) {
+      const bytes = new Uint8Array(arrayBuffer), rawText = new TextDecoder('latin1').decode(bytes);
+      let combined = rawText, pos = 0, count = 0;
+      while (count < 260) {
+        const sIdx = rawText.indexOf('stream', pos); if (sIdx === -1) break;
+        let dataStart = sIdx + 6; if (rawText[dataStart] === '\r' && rawText[dataStart + 1] === '\n') dataStart += 2; else if (rawText[dataStart] === '\n' || rawText[dataStart] === '\r') dataStart += 1;
+        const eIdx = rawText.indexOf('endstream', dataStart); if (eIdx === -1) break;
+        if (eIdx - dataStart > 10 && eIdx - dataStart < 2500000 && rawText.slice(Math.max(0, sIdx - 420), sIdx).includes('FlateDecode')) {
+          const inf = await inflateZlibStream(bytes.slice(dataStart, eIdx));
+          if (inf && (inf.includes('GPTS') || inf.includes('CTM') || inf.includes('LGIDict') || inf.includes('Measure') || inf.includes('Projection'))) combined += '\n' + inf;
+        }
+        pos = eIdx + 9; count++;
+      }
+      return combined;
+    }
+    function solveAffine2D(src, dst) {
+      if (src.length < 3 || dst.length < 3) return null;
+      const [u0,v0]=src[0], [u1,v1]=src[1], [u2,v2]=src[2], [x0,y0]=dst[0], [x1,y1]=dst[1], [x2,y2]=dst[2];
+      const det = u0*(v1-v2) - v0*(u1-u2) + (u1*v2 - u2*v1); if (Math.abs(det) < 1e-12) return null;
+      const a = (x0*(v1-v2)-v0*(x1-x2)+(x1*v2-x2*v1))/det, b = (u0*(x1-x2)-x0*(u1-u2)+(u1*x2-u2*x1))/det, c = (u0*(v1*x2-v2*x1)-v0*(u1*x2-u2*x1)+x0*(u1*v2-u2*v1))/det;
+      const d = (y0*(v1-v2)-v0*(y1-y2)+(y1*v2-y2*v1))/det, e = (u0*(y1-y2)-y0*(u1-u2)+(u1*y2-u2*y1))/det, f = (u0*(v1*y2-v2*y1)-v0*(u1*y2-u2*y1)+y0*(u1*v2-u2*v1))/det;
+      return { transform: (u,v) => [a*u+b*v+c, d*u+e*v+f] };
+    }
+    function detectCRSFromPDFText(text) {
+      if (text.includes('32649') || text.includes('49N')) return 'EPSG:32649';
+      if (text.includes('3148') || text.includes('Indian 1960')) return 'EPSG:3148';
+      if (text.includes('3857') || text.includes('Pseudo-Mercator') || text.includes('Auxiliary Sphere')) return 'EPSG:3857';
+      return 'EPSG:32648';
+    }
+    function parseNumArray(str) { const m = str.match(/-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/g); return m ? m.map(Number) : []; }
+    function isValidCambodiaLngLat(pt) { return pt && isFinite(pt[0]) && isFinite(pt[1]) && pt[0] > 98 && pt[0] < 112 && pt[1] > 8 && pt[1] < 17; }
+    function parseBestPDFViewportBlock(allText, pageW, pageH) {
+      const blocks = [], rx = /\/Type\s*\/Viewport|\/Measure|\/VP\s*\[|\/LGIDict/g; let match;
+      while ((match = rx.exec(allText)) !== null) blocks.push(allText.slice(Math.max(0, match.index - 220), Math.min(allText.length, match.index + 3200)));
+      if (!blocks.length) blocks.push(allText);
+      let best = null, bestArea = -1;
+      for (const block of blocks) {
+        const lgiM = block.match(/\/CTM\s*\[([^\]]+)\]/), bbM = block.match(/\/BBox\s*\[([^\]]+)\]/), gpM = block.match(/\/GPTS\s*\[([^\]]+)\]/), lpM = block.match(/\/LPTS\s*\[([^\]]+)\]/);
+        if (lgiM) {
+          const ctm = parseNumArray(lgiM[1]);
+          if (ctm.length >= 6) {
+            const crs = detectCRSFromPDFText(block); let x0=0, y0=0, x1=pageW, y1=pageH;
+            if (bbM) { const bb = parseNumArray(bbM[1]); if (bb.length >= 4) { x0=Math.min(bb[0],bb[2]); y0=Math.min(bb[1],bb[3]); x1=Math.max(bb[0],bb[2]); y1=Math.max(bb[1],bb[3]); } }
+            const area = Math.abs((x1-x0)*(y1-y0));
+            const toLL = (px, py) => { const wx = ctm[0]*px+ctm[2]*py+ctm[4], wy = ctm[1]*px+ctm[3]*py+ctm[5]; return (Math.abs(wx)>180||Math.abs(wy)>90) ? proj4(crs,"EPSG:4326",[wx,wy]) : [wx,wy]; };
+            const corners = normalizeCornersTLTRBRBL([toLL(0,pageH), toLL(pageW,pageH), toLL(pageW,0), toLL(0,0)]);
+            if (isValidCambodiaLngLat(corners[0]) && area > bestArea) { bestArea = area; best = { method: 'TerraGo GeoPDF (CTM)', cornersLngLat: corners }; }
+          }
+        }
+        if (gpM && bbM) {
+          const gpts = parseNumArray(gpM[1]), bb = parseNumArray(bbM[1]);
+          if (gpts.length >= 6 && bb.length >= 4) {
+            const vx0=Math.min(bb[0],bb[2]), vy0=Math.min(bb[1],bb[3]), vx1=Math.max(bb[0],bb[2]), vy1=Math.max(bb[1],bb[3]), vw=vx1-vx0, vh=vy1-vy0, area=Math.abs(vw*vh);
+            if (vw > 10 && vh > 10 && area > bestArea) {
+              const lpts = lpM ? parseNumArray(lpM[1]) : [0,1,0,0,1,0,1,1], pdfPts = [], llPts = [];
+              for (let i = 0; i < Math.min(Math.floor(gpts.length/2), Math.floor(lpts.length/2)); i++) {
+                const a = gpts[i*2], b = gpts[i*2+1], lat = (a>=8&&a<=17&&b>=98&&b<=112)?a:b, lon = (a>=8&&a<=17&&b>=98&&b<=112)?b:a;
+                pdfPts.push([vx0+lpts[i*2]*vw, vy0+lpts[i*2+1]*vh]); llPts.push([lon, lat]);
+              }
+              const affine = solveAffine2D(pdfPts, llPts);
+              if (affine) {
+                const corners = normalizeCornersTLTRBRBL([affine.transform(0,pageH), affine.transform(pageW,pageH), affine.transform(pageW,0), affine.transform(0,0)]);
+                if (isValidCambodiaLngLat(corners[0])) { bestArea = area; best = { method: 'ISO 32000 GeoPDF (ArcGIS/QGIS)', cornersLngLat: corners }; }
+              }
+            }
+          }
+        }
+      }
+      return best;
+    }
+    function extractUTMBoundsFromTextFallback(text) {
+      const eM = [...new Set((text.match(/\b[4567]\d{5}\b/g)||[]).map(Number))].filter(v=>v>=200000&&v<=850000);
+      const nM = [...new Set((text.match(/\b1[1-6]\d{5}\b/g)||[]).map(Number))].filter(v=>v>=1100000&&v<=1650000);
+      if (eM.length >= 2 && nM.length >= 2) {
+        const minE=Math.min(...eM), maxE=Math.max(...eM), minN=Math.min(...nM), maxN=Math.max(...nM);
+        if (maxE-minE>=300 && maxN-minN>=300 && maxE-minE<=150000 && maxN-minN<=150000) {
+          return { method: 'UTM Grid Text Scan', cornersLngLat: normalizeCornersTLTRBRBL([proj4("EPSG:32648","EPSG:4326",[minE,maxN]), proj4("EPSG:32648","EPSG:4326",[maxE,maxN]), proj4("EPSG:32648","EPSG:4326",[maxE,minN]), proj4("EPSG:32648","EPSG:4326",[minE,minN])]) };
+        }
+      }
+      return null;
+    }
+    async function handleMapUpload(event) {
+      const file = event.target.files[0]; if (!file) return;
+      const loading = document.getElementById('pdf-loading'); if (loading) loading.style.display = 'block';
+      try {
+        const ext = file.name.split('.').pop().toLowerCase();
+        if (ext === 'pdf') {
+          const ab = await file.arrayBuffer(), allText = await extractAllPDFTextsIncludingCompressed(ab);
+          const pdf = await pdfjsLib.getDocument({ data: ab }).promise, page = await pdf.getPage(1), unscaledVP = page.getViewport({ scale: 1 });
+          let geoInfo = parseBestPDFViewportBlock(allText, unscaledVP.width, unscaledVP.height);
+          if (!geoInfo) { const tc = await page.getTextContent(); geoInfo = extractUTMBoundsFromTextFallback(tc.items.map(i => i.str).join(' ')); }
+          if (!geoInfo) {
+            const c = toUTM48N(currentPos.lat, currentPos.lng);
+            geoInfo = { method: 'Manual Alignment Required', cornersLngLat: normalizeCornersTLTRBRBL([proj4("EPSG:32648","EPSG:4326",[c.e-1000,c.n+1000]), proj4("EPSG:32648","EPSG:4326",[c.e+1000,c.n+1000]), proj4("EPSG:32648","EPSG:4326",[c.e+1000,c.n-1000]), proj4("EPSG:32648","EPSG:4326",[c.e-1000,c.n-1000])]) };
+          }
+          const vp = page.getViewport({ scale: Math.max(1.8, Math.min(3.5, 3200 / Math.max(unscaledVP.width, unscaledVP.height))) });
+          const canvas = document.createElement('canvas'); canvas.width = vp.width; canvas.height = vp.height;
+          await page.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
+          const fixedCorners = normalizeCornersTLTRBRBL(geoInfo.cornersLngLat);
+          const newMap = { id: 'geopdf_' + Date.now(), name: file.name, date: new Date().toLocaleDateString(), method: geoInfo.method, imageUrl: canvas.toDataURL('image/jpeg', 0.95), imgWidth: canvas.width, imgHeight: canvas.height, cornersLngLat: fixedCorners, baseCornersLngLat: JSON.parse(JSON.stringify(fixedCorners)), offsetWE: 0, offsetNS: 0, rotationDeg: 0, opacity: 0.92, visible: true };
+          appState.customMaps.unshift(newMap); await saveCustomMapToDB(newMap);
+          syncAllCustomMapLayers(true, newMap); openSheet('maps'); return;
+        }
+        const txt = await file.text();
+        const gj = ext === 'kml' ? toGeoJSON.kml(new DOMParser().parseFromString(txt, 'text/xml')) : JSON.parse(txt);
+        if (map.getSource('custom-vector')) map.getSource('custom-vector').setData(gj);
+        closeSheet();
+      } catch (err) { showAppToast(err.message); }
+      finally { if (loading) loading.style.display = 'none'; }
+    }
+
+    function syncAllCustomMapLayers(fit = false, target = null) {
+      appState.customMaps.forEach(m => {
+        const sId = 'geopdf_src_' + m.id, lId = 'geopdf_layer_' + m.id;
+        if (map.getLayer(lId)) map.removeLayer(lId); if (map.getSource(sId)) map.removeSource(sId);
+        if (m.visible && m.imageUrl && m.cornersLngLat) {
+          const ordered = normalizeCornersTLTRBRBL(m.cornersLngLat);
+          map.addSource(sId, { type: 'image', url: m.imageUrl, coordinates: ordered });
+          map.addLayer({ id: lId, type: 'raster', source: sId, paint: { 'raster-opacity': m.opacity !== undefined ? m.opacity : 0.92, 'raster-resampling': 'linear' } }, 'saved-tracks-layer');
+        }
+      });
+      if (fit && target) focusCustomMap(target.id);
+    }
+    async function toggleCustomMapVisibility(id) { const m = appState.customMaps.find(x => x.id === id); if (!m) return; m.visible = !m.visible; await saveCustomMapToDB(m); syncAllCustomMapLayers(false); if (activeTab === 'maps') openSheet('maps'); }
+    async function focusCustomMap(id) {
+      const m = appState.customMaps.find(x => x.id === id); if (!m || !m.cornersLngLat) return;
+      if (!m.visible) { m.visible = true; await saveCustomMapToDB(m); syncAllCustomMapLayers(false); }
+      appState.followGPS = false; appState.headingLock = false;
+      document.getElementById('btn-locate').classList.remove('primary-active');
+      document.getElementById('btn-heading-lock').classList.remove('heading-active');
+      map.jumpTo({ bearing: 0, pitch: 0 });
+      const b = new maplibregl.LngLatBounds(); m.cornersLngLat.forEach(c => b.extend(c));
+      map.fitBounds(b, { padding: 40 }); closeSheet();
+    }
+    async function removeCustomMapItem(id) {
+      if (map.getLayer('geopdf_layer_' + id)) map.removeLayer('geopdf_layer_' + id);
+      if (map.getSource('geopdf_src_' + id)) map.removeSource('geopdf_src_' + id);
+      appState.customMaps = appState.customMaps.filter(x => x.id !== id);
+      await deleteCustomMapFromDB(id); openSheet('maps');
+    }
+
+    async function toggleRecordTrack() {
+      triggerTapVibration();
+      if (!appState.isRecording) {
+        appState.isRecording = true; appState.currentTrack = [[currentPos.lat, currentPos.lng, Date.now()]];
+        localStorage.setItem('phanna_is_recording', 'true'); localStorage.setItem('phanna_active_track', JSON.stringify(appState.currentTrack));
+        document.getElementById('track-live-indicator').style.display = 'inline';
+        startBackgroundKeepAlive();
+        if ('wakeLock' in navigator) { try { wakeLock = await navigator.wakeLock.request('screen'); } catch (e) {} }
+        closeSheet();
+      } else {
+        appState.isRecording = false; localStorage.setItem('phanna_is_recording', 'false');
+        document.getElementById('track-live-indicator').style.display = 'none';
+        stopBackgroundKeepAlive(); if (wakeLock) { try { wakeLock.release(); } catch (e) {} wakeLock = null; }
+        if (appState.currentTrack.length >= 2) {
+          appState.tracks.unshift({ id: Date.now(), name: `Track #${appState.tracks.length + 1}`, date: new Date().toLocaleDateString(), points: cleanRawTrackPoints(appState.currentTrack) });
+          saveData(); showAppToast(t('toast_track_saved'));
+        }
+        appState.currentTrack = []; localStorage.setItem('phanna_active_track', '[]');
+        if (map.getSource('active-track')) map.getSource('active-track').setData({ type: 'Feature', geometry: { type: 'LineString', coordinates: [] } });
+        renderSavedData(); openSheet('tracks');
+      }
+    }
+    function renderSavedData() {
+      poiMarkers.forEach(m => m.remove()); poiMarkers = [];
+      appState.pois.forEach(p => poiMarkers.push(new maplibregl.Marker({ element: createPOIPinElement(p.color||'#ef4444'), anchor: 'bottom' }).setLngLat([p.lng, p.lat]).setPopup(new maplibregl.Popup({ offset: 36 }).setHTML(`<b>${p.name}</b><br>48N ${p.utmE} ${p.utmN}`)).addTo(map)));
+      if (map.getSource('saved-tracks')) map.getSource('saved-tracks').setData({ type: 'FeatureCollection', features: appState.tracks.map(tr => ({ type: 'Feature', properties: { name: tr.name }, geometry: { type: 'LineString', coordinates: smoothCoordinates(tr.points) } })) });
+    }
+    function goToUTM() { const e = document.getElementById('search-e').value, n = document.getElementById('search-n').value; if (!e || !n) return showAppToast("Invalid X / Y"); const { lat, lng } = fromUTM48N(e, n); appState.followGPS = false; document.getElementById('btn-locate').classList.remove('primary-active'); map.flyTo({ center: [lng, lat], zoom: 17 }); closeSheet(); }
+    function zoomToTrack(idx) { const tr = appState.tracks[idx]; if (!tr || !tr.points.length) return; appState.followGPS = false; const b = new maplibregl.LngLatBounds(); tr.points.forEach(p => b.extend([p[1], p[0]])); map.fitBounds(b, { padding: 60 }); closeSheet(); }
+    function deletePOI(idx) { appState.pois.splice(idx, 1); saveData(); renderSavedData(); openSheet('pois'); }
+    function deleteTrack(idx) { appState.tracks.splice(idx, 1); saveData(); renderSavedData(); openSheet('tracks'); }
+    function changeCoordMode(mode) { appState.coordMode = mode; localStorage.setItem('coordMode', mode); const c = map.getCenter(); updateHUD(c.lat, c.lng, currentPos.acc, currentPos.alt); }
+    function saveData() { localStorage.setItem('phanna_maps_pois', JSON.stringify(appState.pois)); localStorage.setItem('phanna_maps_tracks', JSON.stringify(appState.tracks)); }
+    function exportCSV() {
+      let csv = "Type,Name,Lat,Lng,UTM_48N_E,UTM_48N_N,Time\n";
+      appState.pois.forEach(p => csv += `POI,"${p.name}",${p.lat},${p.lng},${p.utmE},${p.utmN},"${p.time}"\n`);
+      appState.tracks.forEach(tr => tr.points.forEach(pt => { const u = toUTM48N(pt[0], pt[1]); csv += `TRACK,"${tr.name}",${pt[0]},${pt[1]},${u.e},${u.n},"${tr.date}"\n`; }));
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' })); a.download = `Phanna_Maps_Data_${Date.now()}.csv`; a.click();
+    }
+    function exportGeoJSON() {
+      const f = [];
+      appState.pois.forEach(p => f.push({ type:'Feature', properties:{name:p.name}, geometry:{type:'Point', coordinates:[p.lng,p.lat]} }));
+      appState.tracks.forEach(tr => f.push({ type:'Feature', properties:{name:tr.name}, geometry:{type:'LineString', coordinates:smoothCoordinates(tr.points)} }));
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({type:'FeatureCollection', features:f})], {type:'application/json'})); a.download = `Phanna_Maps_Data_${Date.now()}.geojson`; a.click();
+    }
+
+    applyStaticLanguage();
+    lucide.createIcons();
+    if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
+  </script>
+</body>
+</html>
