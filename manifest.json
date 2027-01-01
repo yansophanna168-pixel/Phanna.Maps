@@ -2,7 +2,7 @@
   "id": "/phanna-maps/",
   "name": "Phanna Maps - Offline GIS",
   "short_name": "Phanna Maps",
-  "description": "កម្មវិធីផែនទី Offline GIS, GeoPDF, GPS Patrol Tracking និងវាស់ទំហំដី UTM Zone 48N សម្រាប់ការងារអភិរក្ស និងវាស់វែង។",
+  "description": "កម្មវិធីផែនទី Offline GIS, GeoPDF, GPS Patrol Tracking និងវាស់ទំហំដី UTM Zone 48N",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
@@ -19,44 +19,16 @@
   },
   "icons": [
     {
-      "src": "./icon-192.png",
+      "src": "./1797735645605731.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "./icon-192.png",
-      "sizes": "192x192",
-      "type": "image/png",
-      "purpose": "maskable"
-    },
-    {
-      "src": "./icon-512.png",
+      "src": "./1797735645605731.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any"
-    },
-    {
-      "src": "./icon-512.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "maskable"
-    }
-  ],
-  "screenshots": [
-    {
-      "src": "./screenshot-mobile.png",
-      "sizes": "1080x1920",
-      "type": "image/png",
-      "form_factor": "narrow",
-      "label": "Phanna Maps Mobile View"
-    },
-    {
-      "src": "./screenshot-wide.png",
-      "sizes": "1920x1080",
-      "type": "image/png",
-      "form_factor": "wide",
-      "label": "Phanna Maps Tablet View"
+      "purpose": "any maskable"
     }
   ],
   "shortcuts": [
@@ -64,13 +36,13 @@
       "name": "កត់ត្រាផ្លូវល្បាត (Tracks)",
       "short_name": "Tracks",
       "url": "./index.html?tab=tracks",
-      "icons": [{ "src": "./icon-192.png", "sizes": "192x192" }]
+      "icons": [{ "src": "./1797735645605731.png", "sizes": "192x192", "type": "image/png" }]
     },
     {
       "name": "ផែនទីរបស់ខ្ញុំ (GeoPDF)",
       "short_name": "My Maps",
       "url": "./index.html?tab=maps",
-      "icons": [{ "src": "./icon-192.png", "sizes": "192x192" }]
+      "icons": [{ "src": "./1797735645605731.png", "sizes": "192x192", "type": "image/png" }]
     }
   ]
 }
